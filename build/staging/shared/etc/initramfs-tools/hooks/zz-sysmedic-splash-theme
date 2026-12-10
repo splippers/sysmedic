@@ -1,0 +1,42 @@
+#!/bin/sh
+# SysMedic: put the SysMedic Plymouth theme inside the initramfs.
+#
+# Ubuntu's plymouth hook copies the theme named by the default.plymouth alternative. SysMedic selects its theme in
+# /etc/plymouth/plymouthd.conf instead (so a package update cannot silently take the splash back), which means the
+# stock hook may not pack it. Copy it here, plus the script plugin it needs, and point the initramfs default at it.
+#
+# Theme files are data. Secure Boot verifies signed EFI binaries (shim, GRUB, kernel, modules), not theme files,
+# fonts or initramfs contents, so this is Secure-Boot-neutral. It must not force a video mode; that was the earlier
+# field failure, not the theme.
+PREREQ=""
+prereqs() { echo "$PREREQ"; }
+case "$1" in prereqs) prereqs; exit 0 ;; esac
+
+. /usr/share/initramfs-tools/hook-functions
+
+THEME=${SYSMEDIC_PLYMOUTH_THEME:-/usr/share/plymouth/themes/sysmedic}
+THEME_DIR=/usr/share/plymouth/themes/sysmedic
+[ -d "$THEME" ] || exit 0
+
+# Copy the theme over any copy the stock hook may already have made (cp -a src dest/ would nest it).
+mkdir -p "${DESTDIR}${THEME_DIR}"
+cp -a "$THEME/." "${DESTDIR}${THEME_DIR}/"
+
+# The script plugin, and the helpers used by graphical themes (details mode, Pango labels).
+PLUGIN_PATH=$(plymouth --get-splash-plugin-path 2>/dev/null || true)
+[ -n "$PLUGIN_PATH" ] || PLUGIN_PATH=/usr/lib/x86_64-linux-gnu/plymouth
+for plugin in script.so label-pango.so details.so; do
+    [ -f "$PLUGIN_PATH/$plugin" ] && copy_exec "$PLUGIN_PATH/$plugin"
+done
+
+# Whichever theme the base system names, the initramfs boots SysMedic's. Write the config too: a package install
+# on a fresh root can replace /etc/plymouth/plymouthd.conf after install_tree copied ours.
+mkdir -p "${DESTDIR}/etc/plymouth"
+cat >"${DESTDIR}/etc/plymouth/plymouthd.conf" <<'EOF'
+[Daemon]
+Theme=sysmedic
+ShowDelay=0
+EOF
+ln -sfn "${THEME_DIR}/sysmedic.plymouth" "${DESTDIR}/usr/share/plymouth/themes/default.plymouth"
+
+exit 0

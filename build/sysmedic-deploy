@@ -56,11 +56,13 @@ version() {
 
 host_disk() { lsblk -no PKNAME "$(findmnt -no SOURCE /)" | head -1; }
 
-# install_tree ROOT EDITION → sets HOOKS_CHANGED=1 if any initramfs hook changed
+# install_tree ROOT EDITION → sets HOOKS_CHANGED=1 if any initramfs hook changed, PLYMOUTH_CHANGED=1 if the
+# splash theme/configuration changed (so the initramfs is rebuilt even when the hook itself did not move)
 install_tree() {
-    local root=$1 ed=$2 before after v
+    local root=$1 ed=$2 before after v splash_before splash_after
     v=$(version)
     before=$(sudo sh -c "cat $root/etc/initramfs-tools/hooks/* $root/etc/initramfs-tools/conf.d/* 2>/dev/null; true" | md5sum)
+    splash_before=$(sudo sh -c "find $root/usr/share/plymouth/themes/sysmedic -type f -print0 2>/dev/null | sort -z | xargs -0 sha256sum 2>/dev/null; cat $root/etc/plymouth/plymouthd.conf 2>/dev/null" | sha256sum)
     local kbd_before; kbd_before=$(sudo cat "$root/etc/default/keyboard" 2>/dev/null | md5sum)
     # Leftovers from older builds that break things (staging/obsolete.txt)
     grep -vE '^\s*(#|$)' "$ST/obsolete.txt" 2>/dev/null | while read -r f; do
@@ -168,7 +170,9 @@ PY
     git -C "$repo" diff --quiet HEAD 2>/dev/null || [ -n "${SYSMEDIC_COMMIT:-}" ] || cm="$cm+uncommitted"
     printf '{"version": "%s", "commit": "%s", "commit_time": %s}\n' "$v" "$cm" "$ct" | sudo tee "$root/etc/sysmedic/build.json" >/dev/null
     after=$(sudo sh -c "cat $root/etc/initramfs-tools/hooks/* $root/etc/initramfs-tools/conf.d/* 2>/dev/null; true" | md5sum)
+    splash_after=$(sudo sh -c "find $root/usr/share/plymouth/themes/sysmedic -type f -print0 2>/dev/null | sort -z | xargs -0 sha256sum 2>/dev/null; cat $root/etc/plymouth/plymouthd.conf 2>/dev/null" | sha256sum)
     HOOKS_CHANGED=0; [ "$before" = "$after" ] || HOOKS_CHANGED=1
+    PLYMOUTH_CHANGED=0; [ "$splash_before" = "$splash_after" ] || PLYMOUTH_CHANGED=1
     DEPLOYED_VERSION=$v
     say "Installed SysMedic $ed edition v$v into $root"
 }
@@ -351,8 +355,8 @@ deploy_caddy() {
     install_caddy_extras "$root"
     install_packages "$root" caddy
     smoke_test "$root"
-    if [ "$HOOKS_CHANGED" = 1 ]; then
-        say "An initramfs hook changed: rebuilding the caddy's initramfs"
+    if [ "$HOOKS_CHANGED" = 1 ] || [ "$PLYMOUTH_CHANGED" = 1 ]; then
+        say "The initramfs or the splash theme changed: rebuilding the caddy's initramfs"
         chroot_run "$root" update-initramfs -u -k all
     fi
     if [ "$grub_before" != "$(sudo sh -c "cat $root/etc/default/grub $root/etc/default/grub.d/* 2>/dev/null; true" | md5sum)" ]; then
@@ -402,7 +406,10 @@ deploy_self() {
     install_caddy_extras /
     install_packages / caddy
     smoke_test /
-    [ "$HOOKS_CHANGED" = 1 ] && { say "An initramfs hook changed: rebuilding the initramfs"; update-initramfs -u -k all; }
+    if [ "$HOOKS_CHANGED" = 1 ] || [ "$PLYMOUTH_CHANGED" = 1 ]; then
+        say "The initramfs or the splash theme changed: rebuilding the initramfs"
+        update-initramfs -u -k all
+    fi
     [ "$grub_before" != "$(cat /etc/default/grub /etc/default/grub.d/* 2>/dev/null | md5sum)" ] && \
         { say "Boot menu settings changed: updating GRUB"; update-grub 2>&1 | grep -E '^Found|done' || true; }
     mountpoint -q /boot/efi && removable_boot /boot/efi
@@ -493,9 +500,9 @@ build_stick_image() {
     install_packages "$STICK_ROOT" stick
     sudo rm -f "$STICK_ROOT/opt/sysmedic/menu.sh"      # the stick uses rescue-menu.sh like the caddy
     smoke_test "$STICK_ROOT"
-    if [ "$HOOKS_CHANGED" = 1 ]; then
+    if [ "$HOOKS_CHANGED" = 1 ] || [ "$PLYMOUTH_CHANGED" = 1 ]; then
         kv=$(ls "$STICK_ROOT/usr/lib/modules" | sort -V | tail -1)
-        say "An initramfs hook changed: rebuilding the stick's initrd for $kv"
+        say "The initramfs or the splash theme changed: rebuilding the stick's initrd for $kv"
         chroot_run "$STICK_ROOT" update-initramfs -c -k "$kv"
         sudo cp "$STICK_ROOT/boot/initrd.img-$kv" "$KIT/kernel/initrd"
         sudo rm -f "$STICK_ROOT"/boot/initrd.img*

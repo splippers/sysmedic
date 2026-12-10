@@ -1,153 +1,117 @@
-# SysMedic Plymouth Script
-# Animated logo with progress bar during boot
+# SysMedic Plymouth theme
+# A dark, quiet boot splash: the wordmark, an ECG trace, a rotating arc and the real boot progress.
+#
+# This file is data for the signed plymouthd/script plugin. Secure Boot does not verify it (it verifies signed EFI
+# binaries only), so changing the splash cannot break Secure Boot by itself. Do not force a GRUB video mode for it:
+# the earlier field failure was gfxmode=1920x1080x32 hanging on firmware without that mode, not a signature issue.
 
-# Colors
-bg_colour = 0x000000;      # Black background
-fg_colour = 0x00bfff;      # SysMedic cyan
-accent_colour = 0x00ff88;  # Green accent
-dim_colour = 0x555555;     # Dim gray
-text_colour = 0xcccccc;    # Light gray
+# ─── Background ───────────────────────────────────────────────────────────────
+Window.SetBackgroundTopColor(0.008, 0.016, 0.028);
+Window.SetBackgroundBottomColor(0.000, 0.055, 0.075);
 
-# Font setup
-font = Font("Unifont Regular 16");
-small_font = Font("Unifont Regular 12");
-big_font = Font("Unifont Regular 24");
-bold_font = Font("Unifont Bold 16");
+screen_w = Window.GetWidth();
+screen_h = Window.GetHeight();
+if (screen_w < 1) screen_w = 1024;
+if (screen_h < 1) screen_h = 768;
 
-# Window dimensions
-window_width = Window.GetWidth();
-window_height = Window.GetHeight();
+# ─── Soft glow behind the wordmark ───────────────────────────────────────────
+glow_src = Image("glow.png");
+glow_w = Math.Int(Math.Min(screen_w * 0.95, 1600));
+glow_h = Math.Int(glow_w * glow_src.GetHeight() / glow_src.GetWidth());
+glow_img = glow_src.Scale(glow_w, glow_h);
+glow = Sprite(glow_img);
+glow.SetPosition((screen_w - glow_w) / 2, screen_h * 0.40 - glow_h / 2, 1);
+glow.SetOpacity(0.55);
 
-# Center positions
-center_x = window_width / 2;
-center_y = window_height / 2;
+# ─── Wordmark (wordmark + ECG + DIAGNOSE · RESCUE · REPORT are in the image) ──
+logo_src = Image("logo.png");
+logo_w = Math.Int(Math.Min(screen_w * 0.55, 1100));
+logo_h = Math.Int(logo_w * logo_src.GetHeight() / logo_src.GetWidth());
+logo_img = logo_src.Scale(logo_w, logo_h);
+logo = Sprite(logo_img);
+logo.SetPosition((screen_w - logo_w) / 2, screen_h * 0.40 - logo_h / 2, 10);
 
-# ─── Background ───
-bg_sprite = Sprite();
-bg_sprite.SetPosition(0, 0, -100);
-bg_sprite.SetImage(Image("background.png"));
+# ─── Spinner ─────────────────────────────────────────────────────────────────
+spin_src = Image("spinner.png");
+spin_size = Math.Int(Math.Min(Math.Min(screen_w, screen_h) * 0.055, 72));
+if (spin_size < 28) spin_size = 28;
+spin_base = spin_src.Scale(spin_size, spin_size);
+spin = Sprite(spin_base);
+spin.SetPosition((screen_w - spin_size) / 2, logo.GetY() - spin_size - screen_h * 0.03, 12);
+spin_angle = 0;
 
-# ─── Animated Logo (block letters) ───
-# The logo frames - same as logo.py animation
-logo_frames = [
-"   ╔══════════════════════════════════════════════════════════════╗\n" +
-"   ║      ███████ ███   ██     ██████ █████ ███   ██║\n" +
-"   ║      ██╔════ ████  ██    ██╔════ ██╔══████╗  ██║\n" +
-"   ║      █████╗  ██╔██ ██    ██║     ███████╔██╗ ██║\n" +
-"   ║      ██╔══╝  ██║╚████    ██║     ██╔══██║╚██╗██║\n" +
-"   ║      ███████ ██║ ╚██║    ███████ ██║  ██║ ╚████║\n" +
-"   ║      ╚══════ ╚═╝  ╚═╝     ╚══════ ╚═╝  ╚═╝  ╚═══╝║\n" +
-"   ╚══════════════════════════════════════════════════════════════╝",
+# ─── Progress bar ────────────────────────────────────────────────────────────
+bar_w = Math.Int(Math.Min(logo_w * 0.82, 720));
+bar_h = Math.Int(screen_h * 0.0045);
+if (bar_h < 4) bar_h = 4;
+if (bar_h > 10) bar_h = 10;
+bar_x = (screen_w - bar_w) / 2;
+bar_y = logo.GetY() + logo_h + screen_h * 0.075;
 
-"   ╔═══════════════════════════════════════════════════════════════╗\n" +
-"   ║      ▄▀▀▀▀ █   █ ▄▀▀▀▀ █▄ ▄█ █▀▀▀▀ █▀▀▀▄ ▀▀█▀▀ ▄▀▀▀▀ ███║\n" +
-"   ║      ▀▀▀▄  ▀▄▀   ▀▀▀▄ █ ▀ █ █▀▀▀  █   █ █   █       ███║\n" +
-"   ║      ▄▄▄▄▀   █   ▄▄▄▄▀ █   █ █▄▄▄▄ █▄▄▄▀ ▄▄█▄▄ ▀▄▄▄▄ ███║\n" +
-"   ║      ────────────────────────────────────────────────── ███║\n" +
-"   ╚══════════════════════════════════════════════════════════════╝",
+track_src = Image("bar-bg.png");
+track = Sprite(track_src.Scale(bar_w, bar_h));
+track.SetPosition(bar_x, bar_y, 10);
 
-"   ╔═══════════════════════════════════════════════════════════════╗\n" +
-"   ║      █▀▀█ █▀▀█ █▀▀█ █▀▀▄ █▀▀▀ █▀▀█ █▀▀█ █▀▀█ ███████ ███║\n" +
-"   ║      █  █ █  █ █▀▀▀ █  █ █    █  █ █  █ █▀▀▀ █╔════ ███║\n" +
-"   ║      ▀▀▀▀ █▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀ ╚═══════ ███║\n" +
-"   ╚══════════════════════════════════════════════════════════════╝",
-];
+fill_src = Image("bar-fill.png");
+fill = Sprite(fill_src.Scale(1, bar_h));
+fill.SetPosition(bar_x, bar_y, 11);
+fill.SetOpacity(0.0);
 
-logo_sprite = Sprite();
-logo_sprite.SetPosition(center_x - 300, center_y - 120, 10);
-current_frame = 0;
+dot_src = Image("dot.png");
+dot_size = Math.Int(bar_h * 3);
+if (dot_size < 12) dot_size = 12;
+dot_img = dot_src.Scale(dot_size, dot_size);
+dot = Sprite(dot_img);
+dot.SetOpacity(0.0);
 
-fun animate_logo() {
-    logo_sprite.SetImage(Image.Text(logo_frames[current_frame], fg_colour, font));
-    current_frame = (current_frame + 1) % logo_frames.length;
-}
+# Thin accent line above the progress track.
+accent = Sprite(fill_src.Scale(bar_w, 1));
+accent.SetPosition(bar_x, bar_y - Math.Max(3, bar_h), 10);
+accent.SetOpacity(0.25);
 
-# ─── Title ───
-title_text = "🩺  SysMedic Rescue System";
-title_sprite = Sprite();
-title_sprite.SetPosition(center_x - (String.Length(title_text) * 8), center_y - 160, 20);
-title_sprite.SetImage(Image.Text(title_text, fg_colour, big_font));
-
-# ─── Edition/Version ───
-edition = "caddy edition · v" + GetVersion();
-version_sprite = Sprite();
-version_sprite.SetPosition(center_x - (String.Length(edition) * 8), center_y + 100, 20);
-version_sprite.SetImage(Image.Text(edition, dim_colour, small_font));
-
-# ─── Status message ───
-status_text = "Initializing...";
-status_sprite = Sprite();
-status_sprite.SetPosition(center_x - 200, center_y + 140, 20);
-status_sprite.SetImage(Image.Text(status_text, text_colour, small_font));
-
-# ─── Progress bar ───
-progress_bar_width = 500;
-progress_bar_height = 12;
-progress_bar_x = center_x - progress_bar_width / 2;
-progress_bar_y = center_y + 180;
-
-progress_bg = Sprite();
-progress_bg.SetPosition(progress_bar_x, progress_bar_y, 10);
-progress_bg.SetImage(Image(progress_bar_width, progress_bar_height, 0x222222));
-
-progress_fg = Sprite();
-progress_fg.SetPosition(progress_bar_x, progress_bar_y, 11);
-progress_fg.SetImage(Image(0, progress_bar_height, fg_colour));
-
-progress_text_sprite = Sprite();
-progress_text_sprite.SetPosition(center_x, progress_bar_y + 25, 20);
-progress_text_sprite.SetImage(Image.Text("0%", text_colour, small_font));
-
+# ─── Boot progress ───────────────────────────────────────────────────────────
 progress = 0.0;
-target_progress = 0.0;
+target = 0.0;
+frame = 0;
 
-fun set_progress(p, msg) {
-    target_progress = p;
-    if (msg != "") {
-        status_sprite.SetImage(Image.Text(msg, text_colour, small_font));
+fun refresh_cb() {
+    frame = frame + 1;
+
+    # Ease toward the reported progress; boot progress is coarse and would otherwise jump.
+    if (progress < target) {
+        progress = progress + (target - progress) * 0.10;
+        if (target - progress < 0.003) progress = target;
+    }
+    if (progress > target) progress = target;
+
+    if (progress <= 0.001) {
+        fill.SetOpacity(0.0);
+        dot.SetOpacity(0.0);
+    } else {
+        w = Math.Int(bar_w * progress);
+        if (w < 1) w = 1;
+        fill.SetImage(fill_src.Scale(w, bar_h));
+        fill.SetOpacity(0.95);
+        dot.SetPosition(bar_x + w - dot_size / 2, bar_y + bar_h / 2 - dot_size / 2, 12);
+        dot.SetOpacity(0.90);
+    }
+
+    spin_angle = spin_angle + 6;
+    if (spin_angle >= 360) spin_angle = spin_angle - 360;
+    spin.SetImage(spin_base.Rotate(spin_angle));
+
+    # Slow breathing glow; 0.40..0.76 opacity.
+    glow.SetOpacity(0.40 + 0.18 * (1.0 + Math.Sin(frame / 16.0)));
+}
+Plymouth.SetRefreshFunction(refresh_cb);
+Plymouth.SetRefreshRate(30);
+
+fun boot_progress_cb(time, duration) {
+    if (duration > 0) {
+        p = time / duration;
+        if (p < 0.02) p = 0.02;
+        if (p > 1.0) p = 1.0;
+        target = p;
     }
 }
-
-fun update_progress() {
-    if (progress < target_progress) {
-        progress = progress + (target_progress - progress) * 0.1;
-        if (target_progress - progress < 0.01) {
-            progress = target_progress;
-        }
-        progress_fg.SetImage(Image(progress_bar_width * progress, progress_bar_height, fg_colour));
-        progress_text_sprite.SetImage(Image.Text(sprintf("%.0f%%", progress * 100), text_colour, small_font));
-    }
-}
-
-# ─── Boot status callbacks ───
-fun on_boot_start() {
-    set_progress(0.1, "Starting kernel...");
-}
-
-fun on_boot_progress(stage, substage) {
-    if (stage == "mount_root") set_progress(0.3, "Mounting root filesystem...");
-    else if (stage == "start_services") set_progress(0.5, "Starting services...");
-    else if (stage == "sysmedic_init") set_progress(0.7, "Initializing SysMedic...");
-    else if (stage == "scan_ready") set_progress(0.9, "Running triage scan...");
-    else if (stage == "ready") set_progress(1.0, "Ready");
-}
-
-# ─── Main loop ───
-refresh_rate = 30;  # 30 FPS for smooth animation
-frame_counter = 0;
-
-while (progress < 1.0 || status_text != "") {
-    animate_logo();
-    update_progress();
-    refresh();
-    frame_counter++;
-    if (frame_counter % refresh_rate == 0) {
-        # Slow logo animation to ~2 FPS
-    }
-}
-
-# Hold final screen briefly
-Logo.SetOpacity(0.5);
-status_sprite.SetImage(Image.Text("Boot complete. Welcome to SysMedic.", accent_colour, small_font));
-refresh();
-sleep(1);
+Plymouth.SetBootProgressFunction(boot_progress_cb);
