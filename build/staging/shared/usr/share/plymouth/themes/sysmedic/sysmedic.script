@@ -14,6 +14,14 @@ screen_h = Window.GetHeight();
 if (screen_w < 1) screen_w = 1024;
 if (screen_h < 1) screen_h = 768;
 
+# ─── Artwork: binary rain down the edges and an ECG trace along the bottom (art/splash), scaled to cover the screen ──
+bg_src = Image("background.png");
+bg_scale = Math.Max(screen_w / bg_src.GetWidth(), screen_h / bg_src.GetHeight());
+bg_w = Math.Int(bg_src.GetWidth() * bg_scale);
+bg_h = Math.Int(bg_src.GetHeight() * bg_scale);
+bg = Sprite(bg_src.Scale(bg_w, bg_h));
+bg.SetPosition((screen_w - bg_w) / 2, (screen_h - bg_h) / 2, 0);
+
 # ─── Soft glow behind the wordmark ───────────────────────────────────────────
 glow_src = Image("glow.png");
 glow_w = Math.Int(Math.Min(screen_w * 0.95, 1600));
@@ -21,7 +29,7 @@ glow_h = Math.Int(glow_w * glow_src.GetHeight() / glow_src.GetWidth());
 glow_img = glow_src.Scale(glow_w, glow_h);
 glow = Sprite(glow_img);
 glow.SetPosition((screen_w - glow_w) / 2, screen_h * 0.40 - glow_h / 2, 1);
-glow.SetOpacity(0.55);
+glow.SetOpacity(0.35);
 
 # ─── Wordmark (wordmark + ECG + DIAGNOSE · RESCUE · REPORT are in the image) ──
 logo_src = Image("logo.png");
