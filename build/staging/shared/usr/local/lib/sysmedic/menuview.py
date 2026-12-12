@@ -155,36 +155,73 @@ def card(ui, title, items, width):
     return out
 
 
-def main():
-    ui = UI()
-    width = ui.width
-    print()
+def clip(line, width):
+    """Cut a line to the screen width without breaking colour codes."""
+    out, n, i = [], 0, 0
+    while i < len(line):
+        m = re.match(r"\x1b\[[0-9;]*m", line[i:])
+        if m:
+            out.append(m.group()); i += m.end(); continue
+        if n >= width:
+            break
+        out.append(line[i]); n += 1; i += 1
+    return "".join(out) + ("\x1b[0m" if "\x1b[" in line else "")
+
+
+def dense_cards(ui, width):
+    """Every card squeezed to a heading plus wrapped 'key label' pairs: for short or narrow screens."""
+    out = []
+    for title, items in CARDS:
+        words = [ui.c("accent", k) + " " + l.split(":")[0].split("(")[0].strip() for k, l in items]
+        line, plain = "  " + ui.c("bold", title + ": "), len(title) + 4
+        for w in words:
+            wl = visible_len(w) + 3
+            if plain + wl > width and plain > len(title) + 4:
+                out.append(line.rstrip())
+                line, plain = "      ", 6
+            line += w + "   "
+            plain += wl
+        out.append(line.rstrip())
+    return out
+
+
+def build(ui, level, width):
+    """Level 0 = full logo and two-column cards; 1 = one-line header; 2 = dense cards; 3 = dense, shortest summary."""
+    lines = [""]
     tag = [ui.c("bold", "CRAICKEN.COM SYSMEDIC"), ui.c("dim", f"{EDITION}{' lite' if os.path.exists('/etc/sysmedic/lite') else ''} edition · v{VERSION}"), ui.c("accent", hud())]
-    lines = logo(tag)
-    for line in lines:
-        print(line)
-    # Battery: charge, charging state, health; under the live strip, in its column (laptops only)
-    try:
-        import power
-        indent = " " * (visible_len(lines[0]) - visible_len(tag[0]))
-        for b in power.battery()[:2]:
-            text, sev = power.summary(b)
-            print(indent + ui.c({"ok": "accent", "warning": "warning", "critical": "critical"}[sev], text))
-    except Exception:  # noqa: BLE001  (the menu must always draw)
-        pass
-    print(ui.rule())
-    for line in summary(ui):
-        print(line)
-    print()
+    if level == 0:
+        logo_lines = logo(tag)
+        lines += logo_lines
+        try:
+            import power
+            indent = " " * (visible_len(logo_lines[0]) - visible_len(tag[0]))
+            for b in power.battery()[:2]:
+                text, sev = power.summary(b)
+                lines.append(indent + ui.c({"ok": "accent", "warning": "warning", "critical": "critical"}[sev], text))
+        except Exception:  # noqa: BLE001  (the menu must always draw)
+            pass
+    else:
+        parts = tag if 2 + sum(visible_len(x) + 2 for x in tag) <= width else [tag[0], tag[2]]
+        lines.append("  " + "  ".join(parts))
+    lines.append(ui.rule())
+    summ = summary(ui)
+    lines += summ[:1] if level >= 4 else summ[:2] if level == 3 else summ
+    if level < 3:
+        lines.append("")
+    if level >= 4:   # a tiny screen: only the keys, grouped by card
+        lines += ["  " + ui.c("bold", title.split()[0]) + " " + " ".join(ui.c("accent", k) for k, _ in items) for title, items in CARDS]
+        lines.append("  " + ui.c("dim", "small screen: names hidden"))
+        return lines
+    if level >= 2:
+        lines += dense_cards(ui, width)
+        return lines
     cols = 2 if width >= 90 else 1
     colw = (width - 4 - 4 * (cols - 1)) // cols
     blocks = [card(ui, t, items, colw) for t, items in CARDS]
     if cols == 1:
         for b in blocks:
-            for line in b:
-                print("  " + line)
-            print()
-        return
+            lines += ["  " + line for line in b] + [""]
+        return lines
     # two columns: fill left then right, keeping cards whole and the columns about even
     total = sum(len(b) + 1 for b in blocks)
     left, right, n = [], [], 0
@@ -193,10 +230,25 @@ def main():
         n += len(b) + 1
     lrows = [line for b in left for line in b + [""]]
     rrows = [line for b in right for line in b + [""]]
-    for i in range(max(len(lrows), len(rrows))):
-        l = lrows[i] if i < len(lrows) else ""
-        r = rrows[i] if i < len(rrows) else ""
-        print("  " + pad(l, colw) + "    " + r)
+    for k in range(max(len(lrows), len(rrows))):
+        l = lrows[k] if k < len(lrows) else ""
+        r = rrows[k] if k < len(rrows) else ""
+        lines.append("  " + pad(l, colw) + "    " + r)
+    return lines
+
+
+def main():
+    ui = UI()
+    size = shutil.get_terminal_size((100, 30))
+    room = max(8, size.lines - 3)            # keep the prompt (and a blank line) on screen
+    lines = []
+    for level in range(5):
+        lines = build(ui, level, ui.width)
+        while lines and not lines[-1].strip():
+            lines.pop()
+        if len(lines) <= room:
+            break
+    print("\n".join(clip(l, size.columns - 1) for l in lines))
 
 
 if __name__ == "__main__":
