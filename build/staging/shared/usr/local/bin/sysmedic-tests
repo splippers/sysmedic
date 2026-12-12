@@ -25,6 +25,7 @@ import datetime
 import difflib
 import json
 import os
+import shutil
 import re
 import shlex
 import signal
@@ -382,18 +383,32 @@ AT_THE_KEYBOARD = {"audio-music"}      # from this menu they run in the foregrou
 
 def menu():
     ids = list(TESTS)
+    page = 0
     while True:
+        # Fit the screen: the console is often only 24-30 rows, so show the tests a page at a time.
+        rows = shutil.get_terminal_size((100, 24)).lines
+        per = max(6, rows - 10)                       # leave room for the title, the group heading and the footer
+        pages = (len(ids) + per - 1) // per
+        page = min(page, pages - 1)
+        start_i = page * per
         print(f"\n{C['b']}  SysMedic tests{C['e']}   {C['d']}(read-only; results go into this visit's job report){C['e']}")
-        for i, t in enumerate(ids, 1):
+        for i in range(start_i + 1, min(start_i + per, len(ids)) + 1):
+            t = ids[i - 1]
             v = TESTS[t]
-            if i == 1 or v[0] != TESTS[ids[i - 2]][0]:
-                print(f"\n  {C['b']}{v[0].capitalize()}{C['e']}")
+            if i == start_i + 1 or v[0] != TESTS[ids[i - 2]][0]:
+                print(f"  {C['b']}{v[0].capitalize()}{C['e']}")
             print(f"  {i:2}) {v[1]:30} {C['d']}{v[5]}{C['e']}" + (f"  {C['y']}(you: {v[6]}){C['e']}" if v[6] else ""))
-        print(f"\n   s) Status of tests run this visit    x) Stop running tests    0) Back")
-        print(f"  {C['d']}Full RAM test: reboot into MemTest86+ from the boot menu. The phone dashboard runs these too.{C['e']}")
+        nav = (f"n) next page  p) previous page  (page {page + 1} of {pages})    " if pages > 1 else "")
+        print(f"  {nav}s) Status  x) Stop tests  0) Back")
+        if rows >= 30:
+            print(f"  {C['d']}Full RAM test: reboot into MemTest86+ from the boot menu. The phone dashboard runs these too.{C['e']}")
         c = input("  Choose: ").strip().lower()
         if c in ("0", "", "q"):
             return
+        if c in ("n", ">") and pages > 1:
+            page = (page + 1) % pages; continue
+        if c in ("p", "<") and pages > 1:
+            page = (page - 1) % pages; continue
         if c == "s":
             os.system("sysmedic-tests status"); input("  Press Enter…"); continue
         if c == "x":
