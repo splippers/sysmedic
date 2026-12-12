@@ -1,6 +1,6 @@
-# ui.sh — SysMedic's one look for console output, for the shell tools (Python tools use ui.py: same rules).
+# ui.sh — CraicKen.com SysMedic's one look for console output, for the shell tools (Python tools use ui.py: same rules).
 #   . /usr/local/lib/sysmedic/ui.sh
-#   ui_banner "Title" "subtitle"     ▌SysMedic  Title / dim subtitle / dim rule
+#   ui_banner "Title" "subtitle"     ▌CraicKen.com SysMedic  Title / dim subtitle / dim rule
 #   ui_section "Title"               bold title and a dim rule
 #   ui_ok / ui_warn / ui_fail / ui_info / ui_run "text" ["detail"]    ✔ ▲ ✖ ● ► marks, detail dimmed underneath
 # The marks need SysMedic's console font (SysMedic-Terminus22x11). NO_COLOR=1 or a non-terminal turns colour off.
@@ -15,7 +15,7 @@ _ui_width() { local w; w=$(tput cols 2>/dev/null || echo 96); [ "$w" -gt 120 ] &
 _ui_line() { local n=$1 s; printf -v s '%*s' "$n" ''; printf '%s' "${s// /─}"; }
 
 ui_rule()    { echo "  ${_U_D}$(_ui_line $(( $(_ui_width) - 4 )))${_U_N}"; }
-ui_banner()  { echo "${_U_ACC}▌${_U_N}${_U_B}SysMedic${_U_N}  ${_U_B}$1${_U_N}"; [ -n "${2:-}" ] && echo "  ${_U_D}$2${_U_N}"; ui_rule; }
+ui_banner()  { echo "${_U_ACC}▌${_U_N}${_U_B}CraicKen.com SysMedic${_U_N}  ${_U_B}$1${_U_N}"; [ -n "${2:-}" ] && echo "  ${_U_D}$2${_U_N}"; ui_rule; }
 ui_section() { local pad=$(( $(_ui_width) - ${#1} - 6 )); [ $pad -lt 4 ] && pad=4; echo; echo "  ${_U_B}$1${_U_N} ${_U_D}$(_ui_line $pad)${_U_N}"; }
 _ui_item()   { echo "  $1$2${_U_N}  $3"; [ -n "${4:-}" ] && echo "     ${_U_D}$4${_U_N}"; return 0; }
 ui_ok()      { _ui_item "$_U_G" "✔" "$1" "${2:-}"; }

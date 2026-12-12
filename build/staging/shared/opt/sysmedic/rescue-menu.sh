@@ -1,5 +1,5 @@
 #!/bin/bash
-# SysMedic Rescue Menu
+# CraicKen.com SysMedic Rescue Menu
 
 CYAN='\033[0;36m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'; RED='\033[0;31m'; NC='\033[0m'; BOLD='\033[1m'
 
@@ -13,7 +13,7 @@ VERSION=$(cat /etc/sysmedic/version 2>/dev/null || echo dev)
 while true; do
     clear
     python3 /usr/local/lib/sysmedic/menuview.py 2>/dev/null || {
-        echo "  SysMedic rescue menu (v${VERSION}): 1 AI · 2 Wi-Fi · 3 save logs · 4 scan · 5 Linux boot · 6 Windows · 7 macOS"
+        echo "  CraicKen.com SysMedic rescue menu (v${VERSION}): 1 AI · 2 Wi-Fi · 3 save logs · 4 scan · 5 Linux boot · 6 Windows · 7 macOS"
         echo "  8 backup · 9 shell · 10 reboot · 11 unlock · 12 protect · 13 report · 14 phone · 15 toolkit · 16 tests · 17 repair AI · 0 off"; }
     keys="S, T, D, O, L, H, K, N, R, V"; command -v labwc >/dev/null && keys="$keys, G"; [ "$EDITION" = caddy ] && keys="$keys, U"
     echo -ne "  ${CYAN}❯${NC} Choose a number${keys:+ or $keys}: "

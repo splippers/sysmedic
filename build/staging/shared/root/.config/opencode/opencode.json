@@ -7,7 +7,7 @@
   "share": "disabled",
   "agent": {
     "SysMedic": {
-      "description": "SysMedic rescue operator: diagnoses and repairs Windows, Linux and macOS machines",
+      "description": "CraicKen.com SysMedic rescue operator: diagnoses and repairs Windows, Linux and macOS machines",
       "mode": "primary",
       "prompt": "{file:/opt/sysmedic/SYSMEDIC-AGENT.md}",
       "color": "primary"

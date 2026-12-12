@@ -184,7 +184,7 @@ def bitlocker_state():
 
 
 PAGE = r"""<!doctype html><html lang=en><meta charset=utf-8>
-<meta name=viewport content="width=device-width,initial-scale=1"><title>SysMedic</title>
+<meta name=viewport content="width=device-width,initial-scale=1"><title>CraicKen.com SysMedic</title>
 <style>
 :root{--bg:#070b14;--card:#0d1524;--card2:#111c30;--ink:#c5d1e6;--hi:#f2f6ff;--muted:#6b7a93;--line:#1b2840;--glow:rgba(34,211,238,.18);
  --crit:#f25f5c;--warn:#f6c453;--info:#22d3ee;--ok:#3ddc97;--accent:#22d3ee;--blue:#3a86ff}
@@ -228,7 +228,7 @@ details summary{cursor:pointer;color:var(--accent);font-size:13px;padding:6px 0}
 #aiframe{width:100%;height:68vh;min-height:420px;border:1px solid var(--line);border-radius:10px;background:#070b14}
 a{color:var(--accent)}#toast{position:fixed;bottom:16px;left:16px;right:16px;text-align:center;background:var(--accent);color:#041018;font-weight:600;padding:10px;border-radius:10px;display:none}
 </style>
-<header><div class=brand>SYSMEDIC</div><h1 id=machine>…</h1><div class=sub id=sub>connecting…</div><div class=hud id=hud></div></header>
+<header><div class=brand>CRAICKEN.COM SYSMEDIC</div><h1 id=machine>…</h1><div class=sub id=sub>connecting…</div><div class=hud id=hud></div></header>
 <main>
 <div class=card id=batcard style="display:none"><h2>Battery</h2><div id=bat></div></div>
 <div class=card><div class=stats>
@@ -237,7 +237,7 @@ a{color:var(--accent)}#toast{position:fixed;bottom:16px;left:16px;right:16px;tex
 <div class=card><h2>Findings</h2><div id=findings></div></div>
 <div class=card id=aicard><h2>AI assistants</h2><div id=aibody class=muted></div>
  <div id=aiui style="display:none"><div class=aitabs><button id=ai_offline class=tab onclick="aiMode('offline')">Offline · Qwen</button><button id=ai_cloud class=tab onclick="aiMode('cloud')">Cloud · OpenCode</button></div>
- <iframe id=aiframe title="SysMedic AI" allow="clipboard-read; clipboard-write"></iframe>
+ <iframe id=aiframe title="CraicKen.com SysMedic AI" allow="clipboard-read; clipboard-write"></iframe>
  <p class=muted style="font-size:12.5px;margin:8px 0 0">The same conversation as on the laptop. Anything that would change the machine waits for a key press <b>on the laptop's own keyboard</b>. Blank frame? <a id=ailink target=_blank>Open it once</a> and accept the certificate (fingerprint <span id=aifp class=mono></span>).</p></div></div>
 <div class=card id=blcard style="display:none"><h2>BitLocker</h2><div id=blvols></div>
  <p class=muted style="font-size:13px;margin:8px 0">The recovery key is typed on a separate <b>encrypted</b> page (never on this one). Your browser will warn about its certificate: it's made for this visit only, so continue. Read-only; it closes by itself after unlocking, 5 wrong keys or 15 minutes.</p>
@@ -273,7 +273,7 @@ function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';set
 function size(n){return n>1e9?(n/1e9).toFixed(1)+' GB':n>1e6?(n/1e6).toFixed(1)+' MB':n>1e3?Math.round(n/1e3)+' KB':n+' B'}
 async function refresh(){
  let s;try{const r=await fetch('api/status?t='+T);if(!r.ok)throw 0;s=await r.json()}catch(e){$('sub').textContent='offline — retrying…';return}
- $('machine').textContent=s.machine||'SysMedic';
+ $('machine').textContent=s.machine||'CraicKen.com SysMedic';
  const h=s.hud||{};$('hud').textContent=[h.cpu_c!==undefined?'CPU '+h.cpu_c+'°C':'',h.ram?'RAM '+h.ram:'',h.load?'load '+h.load:'',new Date().toTimeString().slice(0,5)].filter(Boolean).join('  ·  ');
  $('sub').textContent=[s.oses.join(', ')||'no OS found',s.ram_gb+' GB RAM',s.firmware+(s.secure_boot?' · Secure Boot':''),'AI: '+s.ai,'scan '+(s.scan_time||'').slice(11,16)].join(' · ');
  const c=s.findings.filter(f=>f.severity=='critical').length,w=s.findings.filter(f=>f.severity=='warning').length,u=Object.values(s.guard).filter(v=>v!='locked').length;
@@ -326,20 +326,20 @@ refresh();setInterval(refresh,5000);tests();setInterval(tests,3000);
 
 
 LOGIN = """<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
-<meta name=referrer content=no-referrer><title>SysMedic</title><style>
+<meta name=referrer content=no-referrer><title>CraicKen.com SysMedic</title><style>
 :root{--bg:#f6f7f9;--card:#fff;--text:#16181d;--muted:#5d6470;--line:#d9dde3;--brand:#c62828}
 @media (prefers-color-scheme:dark){:root{--bg:#111316;--card:#1b1e23;--text:#e9ebef;--muted:#a0a7b2;--line:#2c3138;--brand:#ef5350}}
 body{margin:0;font:16px/1.45 system-ui,sans-serif;background:var(--bg);color:var(--text);display:grid;min-height:100vh;place-items:center}
 form{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px;width:min(92vw,420px)}h1{margin:0 0 4px;font-size:20px}h1 b{color:var(--brand)}
 p{color:var(--muted);margin:4px 0 14px;font-size:14px}input{width:100%;box-sizing:border-box;font:18px ui-monospace,Menlo,Consolas,monospace;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text)}
 button{margin-top:12px;width:100%;padding:13px;border:0;border-radius:10px;background:var(--brand);color:#fff;font-size:17px;font-weight:600}
-</style></head><body><form onsubmit="location='/?t='+encodeURIComponent(c.value.trim());return false"><h1><b>Sys</b>Medic</h1>
+</style></head><body><form onsubmit="location='/?t='+encodeURIComponent(c.value.trim());return false"><h1><b>CraicKen.com</b> SysMedic</h1>
 <p>Type the access code set on the rescue device (or use the code from its screen).</p>
 <input id=c name=c autocomplete=off autocapitalize=off spellcheck=false autofocus placeholder="access code"><button>Open</button></form></body></html>"""
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
-    server_version = "SysMedic"
+    server_version = "CraicKen.com SysMedic"
 
     def log_message(self, *a):
         pass

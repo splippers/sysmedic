@@ -159,7 +159,7 @@ def main():
     ui = UI()
     width = ui.width
     print()
-    tag = [ui.c("bold", "RESCUE MENU"), ui.c("dim", f"{EDITION}{' lite' if os.path.exists('/etc/sysmedic/lite') else ''} edition · v{VERSION}"), ui.c("accent", hud())]
+    tag = [ui.c("bold", "CRAICKEN.COM SYSMEDIC"), ui.c("dim", f"{EDITION}{' lite' if os.path.exists('/etc/sysmedic/lite') else ''} edition · v{VERSION}"), ui.c("accent", hud())]
     lines = logo(tag)
     for line in lines:
         print(line)

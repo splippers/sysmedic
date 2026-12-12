@@ -1,5 +1,5 @@
 #!/bin/bash
-# sysmedic-help — read the SysMedic documentation on this drive.
+# sysmedic-help — read the CraicKen.com SysMedic documentation on this drive.
 #   sysmedic-help              list the guides and pick one
 #   sysmedic-help field        open a guide by (part of) its name, e.g. bitlocker, hardware, network
 D=/usr/local/share/doc/sysmedic
@@ -11,7 +11,7 @@ if [ -n "${1:-}" ]; then
     exec less -R "$f"
 fi
 echo ""
-echo "  SysMedic $(cat /etc/sysmedic/edition 2>/dev/null) edition v$(cat /etc/sysmedic/version 2>/dev/null) — documentation"
+echo "  CraicKen.com SysMedic $(cat /etc/sysmedic/edition 2>/dev/null) edition v$(cat /etc/sysmedic/version 2>/dev/null) — documentation"
 echo ""
 i=0; for f in "${docs[@]}"; do i=$((i+1)); printf '  %2d) %-26s %s\n' $i "$(basename "$f" .md)" "$(grep -m1 -E '^# ' "$f" | sed 's/^# //')"; done
 echo ""

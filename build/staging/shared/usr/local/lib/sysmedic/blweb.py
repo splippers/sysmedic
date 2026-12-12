@@ -38,7 +38,7 @@ def lan_addresses():
 def make_cert(d, ips):
     san = ",".join(f"IP:{ip}" for ip in ips)
     subprocess.run(["openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256", "-nodes",
-                    "-days", "1", "-subj", "/CN=SysMedic BitLocker unlock", "-addext", f"subjectAltName={san}",
+                    "-days", "1", "-subj", "/CN=CraicKen.com SysMedic BitLocker unlock", "-addext", f"subjectAltName={san}",
                     "-keyout", f"{d}/key.pem", "-out", f"{d}/cert.pem"], check=True, capture_output=True)
     fp = subprocess.run(["openssl", "x509", "-in", f"{d}/cert.pem", "-noout", "-fingerprint", "-sha256"],
                         capture_output=True, text=True).stdout.strip().split("=", 1)[-1]
@@ -47,7 +47,7 @@ def make_cert(d, ips):
 
 PAGE = """<!doctype html><html lang=en><head><meta charset=utf-8>
 <meta name=viewport content="width=device-width,initial-scale=1"><meta name=referrer content=no-referrer>
-<title>SysMedic · BitLocker unlock</title><style>
+<title>CraicKen.com SysMedic · BitLocker unlock</title><style>
 :root{--bg:#f6f7f9;--card:#fff;--text:#16181d;--muted:#5d6470;--line:#d9dde3;--brand:#c62828;--ok:#1b7f3a;--bad:#b3261e}
 @media (prefers-color-scheme:dark){:root{--bg:#111316;--card:#1b1e23;--text:#e9ebef;--muted:#a0a7b2;--line:#2c3138;--brand:#ef5350;--ok:#5cc27a;--bad:#ff8a80}}
 *{box-sizing:border-box}body{margin:0;font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text)}
@@ -130,7 +130,7 @@ def serve(volumes, unlock, mount, audit, machine="", color=None, via="console"):
         return "".join(rows)
 
     class Handler(http.server.BaseHTTPRequestHandler):
-        server_version, sys_version = "SysMedic", ""
+        server_version, sys_version = "CraicKen.com SysMedic", ""
 
         def log_message(self, *a):          # nothing is logged: the URL holds the secret
             pass

@@ -1,6 +1,6 @@
-"""ui — SysMedic's one look for console output (the shell tools use ui.sh, the same rules).
+"""ui — CraicKen.com SysMedic's one look for console output (the shell tools use ui.sh, the same rules).
 
-  banner(title, subtitle)       ▌SysMedic  Title
+  banner(title, subtitle)       ▌CraicKen.com SysMedic  Title
                                    subtitle (dim)
                                 ──────────────── (dim rule)
   section(title)                Title ────────── (bold title, dim rule)
@@ -33,7 +33,7 @@ class UI:
         return " " * indent + self.c("dim", "─" * (self.width - indent - 2))
 
     def banner(self, title, subtitle=""):
-        lines = [self.c("accent", "▌") + self.c("bold", "SysMedic") + "  " + self.c("bold", title)]
+        lines = [self.c("accent", "▌") + self.c("bold", "CraicKen.com SysMedic") + "  " + self.c("bold", title)]
         if subtitle:
             lines.append("  " + self.c("dim", subtitle))
         lines.append(self.rule())

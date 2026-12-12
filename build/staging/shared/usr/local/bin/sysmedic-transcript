@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""sysmedic-transcript — bundle this visit into one Markdown file for improving SysMedic later.
+"""sysmedic-transcript — bundle this visit into one Markdown file for improving CraicKen.com SysMedic later.
 
 Writes <session>/claude-review.md and a copy in /mnt/persist/claude-review/, containing:
 the job and engineer feedback, findings before/after, the audit trail, every AI
@@ -11,7 +11,7 @@ console transcripts (terminal control codes stripped).
   sysmedic-transcript --quiet    (used at shutdown)
 
 The bundle contains customer data (findings, command output, notes). It stays on
-the SysMedic drive; review it before sharing.
+the CraicKen.com SysMedic drive; review it before sharing.
 """
 import datetime
 import json
@@ -161,21 +161,21 @@ def bundle(quiet=False):
     job = session.load_job()
     scans = session.scans()
     s = scans[-1].get("system", {}) if scans else {}
-    out = [f"# SysMedic session review — {sd.name}\n",
-           "_For improving SysMedic in a later Claude session. SysMedic is an AI-assisted rescue system "
+    out = [f"# CraicKen.com SysMedic session review — {sd.name}\n",
+           "_For improving CraicKen.com SysMedic in a later Claude session. CraicKen.com SysMedic is an AI-assisted rescue system "
            "(build kit and sources: `~/sysmedic-build` on the build PC; installed copy: `/opt/sysmedic`, "
            "`/usr/local/bin/sysmedic-*`). This file contains customer data — review before sharing._\n",
            "## What to look for\n",
-           "- Engineer feedback and moments where the AI was wrong, slow, refused, or the engineer had to work around SysMedic\n"
+           "- Engineer feedback and moments where the AI was wrong, slow, refused, or the engineer had to work around CraicKen.com SysMedic\n"
            "- Commands that failed with *tool not installed* or timed out\n"
-           "- Findings that stayed unfixed, and steps the engineer did by hand that SysMedic could automate\n",
+           "- Findings that stayed unfixed, and steps the engineer did by hand that CraicKen.com SysMedic could automate\n",
            "## Visit\n",
-           f"- SysMedic: {s.get('sysmedic_edition', 'dev')} edition, v{s.get('sysmedic_version', 'dev')}",
+           f"- CraicKen.com SysMedic: {s.get('sysmedic_edition', 'dev')} edition, v{s.get('sysmedic_version', 'dev')}",
            f"- Machine: {s.get('manufacturer', '')} {s.get('model', '')} · {s.get('cpu', '')} · {round(s.get('ram_bytes', 0) / 2**30)} GB RAM · {s.get('firmware', '')}",
            f"- Job: {job.get('job_ref') or '-'} · customer: {job.get('customer') or '-'} · engineer: {job.get('engineer') or '-'}",
            f"- Reported problem: {job.get('complaint') or '-'}\n"]
     if job.get("feedback"):
-        out.append("## Engineer feedback on SysMedic\n" + "\n".join(f"- {f['time'][:16]} ({f['author']}): {f['text']}" for f in job["feedback"]) + "\n")
+        out.append("## Engineer feedback on CraicKen.com SysMedic\n" + "\n".join(f"- {f['time'][:16]} ({f['author']}): {f['text']}" for f in job["feedback"]) + "\n")
     if job.get("notes"):
         out.append("## Job notes\n" + "\n".join(f"- {n['time'][:16]} ({n['author']}): {n['text']}" for n in job["notes"]) + "\n")
     out.append("## Findings\n" + findings_block(scans[0] if scans else None, "First scan")
@@ -207,7 +207,7 @@ def bundle(quiet=False):
     if not trs:
         out.append("_none recorded_\n")
     doc = "\n".join(out)
-    # The bundle is for improving SysMedic and leaves the drive (for review): cleaned like the cloud AI's view
+    # The bundle is for improving CraicKen.com SysMedic and leaves the drive (for review): cleaned like the cloud AI's view
     try:
         r = subprocess.run(["/usr/local/bin/sysmedic-redact"], input=doc, capture_output=True, text=True, timeout=300)
         if r.returncode == 0 and r.stdout:

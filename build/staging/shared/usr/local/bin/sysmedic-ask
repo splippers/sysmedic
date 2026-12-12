@@ -51,7 +51,7 @@ READ_ONLY = re.compile(r"""^\s*(lsblk|blkid|findmnt|df|du|free|uname|uptime|lscp
     |efibootmgr\s*(-v)?\s*$|sfdisk\s+(-d|-l)|fdisk\s+-l|dumpe2fs\s+-h|ntfsinfo|mount\s+-o\s+ro\b|systemctl\s+(status|is-active|list-units))\b""", re.X)
 SHELL_META_WRITE = re.compile(r"(>|\btee\b|;\s*(rm|dd|mkfs)|\|\s*(sh|bash)\b|`|\$\()")
 
-SYSTEM = """You are SysMedic, an offline computer-repair assistant helping a field engineer at a customer's machine. You run as root on a live USB rescue system.
+SYSTEM = """You are CraicKen.com SysMedic, an offline computer-repair assistant helping a field engineer at a customer's machine. You run as root on a live USB rescue system.
 
 The engineer is in charge:
 - Do exactly what the engineer's latest message asks, and nothing more. Their latest message overrides any plan of yours.
@@ -119,10 +119,10 @@ def pick_model():
 def edition_note():
     ed = edition()
     if ed == "stick":
-        return ("\nThis is the SysMedic stick edition: a lean live USB. If the job needs disk imaging, stress/burn-in tests, "
-                "macOS repair or file carving, say it needs the SysMedic caddy edition instead of improvising.")
+        return ("\nThis is the CraicKen.com SysMedic stick edition: a lean live USB. If the job needs disk imaging, stress/burn-in tests, "
+                "macOS repair or file carving, say it needs the CraicKen.com SysMedic caddy edition instead of improvising.")
     if ed == "caddy":
-        return "\nThis is the SysMedic caddy edition: the full toolkit is installed (see /opt/sysmedic/SYSMEDIC-AGENT.md)."
+        return "\nThis is the CraicKen.com SysMedic caddy edition: the full toolkit is installed (see /opt/sysmedic/SYSMEDIC-AGENT.md)."
     return ""
 
 

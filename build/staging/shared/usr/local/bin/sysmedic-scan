@@ -946,7 +946,7 @@ def render(report, color=True):
             lines.append(ui.item(sev, f["title"], f["detail"] if sev != "ok" else "",
                                  f["next_step"] if sev in ("critical", "warning") else ""))
     lines += ["", ui.chips(counts),
-              "  " + ui.c("dim", f"{report['time'][:16].replace('T', ' ')} · SysMedic {s.get('sysmedic_edition', 'dev')} "
+              "  " + ui.c("dim", f"{report['time'][:16].replace('T', ' ')} · CraicKen.com SysMedic {s.get('sysmedic_edition', 'dev')} "
                                  f"v{s.get('sysmedic_version', 'dev')} · " + where_saved(report['session_dir']))]
     return "\n".join(lines)
 
