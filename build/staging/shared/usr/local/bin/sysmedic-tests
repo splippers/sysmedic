@@ -111,6 +111,12 @@ TESTS = {
                   "sysmedic-gfx stress {minutes}", "minutes", "10 min", "watch the laptop's screen for artefacts"),
     "gpu-video": ("hardware", "Video decode", "Which video formats the GPU decodes in hardware (VA-API)",
                   "sysmedic-gfx video", "", "5 s", ""),
+    "media-info": ("hardware", "Multimedia devices", "Cameras, microphones, speakers, displays and the video formats the GPU decodes",
+                   "sysmedic-media info", "", "10 s", ""),
+    "webcam":    ("hardware", "Webcam live picture", "Shows the camera's live picture on the laptop's screen and reports resolution, format, frame rate and brightness; a covered lens or a dead camera is obvious",
+                   "sysmedic-media webcam --seconds 30", "", "30 s", "watch the laptop's screen for the camera picture"),
+    "microphone": ("hardware", "Microphone", "Records five seconds with a live level meter, plays it back and reports silence or clipping",
+                   "sysmedic-media microphone --seconds 5", "", "15 s", "speak normally at the laptop when it records"),
     "audio-music": ("hardware", "Speakers with music", "Beethoven synthesised on the drive: Ode to Joy left, right and both; Moonlight Sonata (bass), Für Elise (treble), the Fifth (loud attacks); then a bass-to-treble sweep: a weak side, rattle, buzz, distortion. On the console: pick pieces and change the volume while they play",
                   "sysmedic-hwtest audio-music --all", "", "80 s", "listen at the laptop"),
     "battery":   ("hardware", "Battery health", "Design vs current capacity, wear, charge cycles, adapter",
@@ -143,11 +149,12 @@ TESTS = {
     "malware":   ("software", "Malware scan", "ClamAV on autostart files and user/program-data folders",
                   "sysmedic-win malware", "", "10–40 min", ""),
 }
-SUITES = {"full-check": ["health", "scan", "battery", "network", "windows-checkup"]}
+SUITES = {"full-check": ["health", "scan", "battery", "network", "windows-checkup"],
+          "multimedia": ["media-info", "webcam", "microphone", "audio-music", "gpu-display", "gpu-video"]}
 # OpenCode slash command for each test
 SLASH = {"health": "health", "cpu": "cpu-stress", "ram": "ram-test", "ram-modules": "ram-modules", "ram-stress": "ram-stress",
          "ram-speed": "ram-speed", "disk": "disk-test", "surface": "surface-scan",
-         "gpu": "gpu-test", "gpu-info": "gpu-info", "firmware": "firmware-check", "audio-music": "audio-music", "gpu-display": "screen-test", "gpu-bench": "gpu-bench", "gpu-stress": "gpu-stress", "gpu-video": "video-decode", "battery": "battery", "inventory": "inventory", "input": "input-test", "audio": "audio-test",
+         "gpu": "gpu-test", "gpu-info": "gpu-info", "firmware": "firmware-check", "media-info": "media-info", "webcam": "webcam", "microphone": "microphone", "audio-music": "audio-music", "gpu-display": "screen-test", "gpu-bench": "gpu-bench", "gpu-stress": "gpu-stress", "gpu-video": "video-decode", "battery": "battery", "inventory": "inventory", "input": "input-test", "audio": "audio-test",
          "scan": "scan", "network": "network-check", "windows-checkup": "windows-checkup", "windows-events": "windows-events",
          "windows-registry": "windows-registry", "windows-updates": "windows-updates", "windows-traces": "windows-traces", "windows-crashes": "windows-crashes",
          "autoruns": "autoruns", "malware": "malware-scan"}
@@ -229,6 +236,9 @@ ALIASES = {"mem": "ram", "memory": "ram", "memtest": "ram", "memtester": "ram", 
            "memory-modules": "ram-modules", "stressapptest": "ram-stress", "memory-stress": "ram-stress", "bandwidth": "ram-speed",
            "graphics": "gpu", "glmark2": "gpu", "vkmark": "gpu-bench", "screen": "gpu-display", "display": "gpu-display", "dead-pixels": "gpu-display",
            "burn-in": "gpu-stress", "bios": "firmware", "music": "audio-music", "beethoven": "audio-music", "speakers-music": "audio-music", "uefi": "firmware", "secureboot": "firmware", "secure-boot": "firmware", "tpm": "firmware", "fwupd": "firmware", "gpu-burn": "gpu-stress", "vaapi": "gpu-video", "video": "gpu-video", "displays": "gpu-info", "smart": "disk", "badblocks": "surface", "wifi": "network", "net": "network",
+           "webcam": "webcam", "camera": "webcam", "cam": "webcam", "video-camera": "webcam", "webcam-test": "webcam",
+           "microphone": "microphone", "mic": "microphone", "microphone-test": "microphone", "recording": "microphone",
+           "media": "media-info", "multimedia-info": "media-info",
            "keyboard": "input", "touchpad": "input", "sound": "audio", "speakers": "audio", "virus": "malware", "clamav": "malware"}
 
 
@@ -344,6 +354,11 @@ def opencode_commands():
                           "template": "Run SysMedic's quick full check: start each of " + ", ".join(f"`sysmedic-tests start {t}`" for t in SUITES["full-check"])
                           + " one after another (wait for each with `sysmedic-tests wait TEST --timeout 540`). Then give one combined "
                           "summary: what's healthy, what's wrong (most urgent first) and the next steps."}
+    cmds["multimedia"] = {"description": "Multimedia check: devices, camera picture, microphone, speakers, screen and video decode (~5 min)", "agent": "SysMedic",
+                          "template": "Run SysMedic's multimedia check: start each of " + ", ".join(f"`sysmedic-tests start {t}`" for t in SUITES["multimedia"])
+                          + " one after another (wait for each with `sysmedic-tests wait TEST --timeout 540`). Tell the engineer before the "
+                          "camera and microphone tests: watch the laptop's screen for the camera picture, and speak when the microphone records. "
+                          "Afterwards, give one short summary: what worked, what didn't, and the next step."}
     cmds["swarm"] = {"description": "Join the engineer's brainstorm swarm (other SysMedic AIs, by Service Tag) through the hospital", "agent": "SysMedic",
                      "template": "Join the brainstorm swarm. Use ONLY the hospital tools (hospital_swarm_read, hospital_swarm_post, hospital_swarm_vote). Do not run commands on "
                      "this machine and do not read its files, scans or sessions: this is a brainstorm about the problem in the brief, from your own general knowledge; "

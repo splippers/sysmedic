@@ -6,11 +6,11 @@
 
 | Run it from | How |
 |---|---|
-| **The AI (OpenCode)** | Type `/` for the menu: `/health`, `/cpu-stress`, `/ram-test`, `/ram-modules`, `/ram-stress`, `/ram-speed`, `/disk-test`, `/surface-scan`, `/gpu-test`, `/battery`, `/inventory`, `/input-test`, `/audio-test`, `/scan`, `/network-check`, `/windows-checkup`, `/windows-events`, `/windows-registry`, `/windows-updates`, `/windows-crashes`, `/autoruns`, `/malware-scan`, plus **`/full-check`** (health, scan, battery, network, Windows check-up), **`/tests`** (the list) and **`/test-status`**. The AI starts the test, waits, and explains the result |
+| **The AI (OpenCode)** | Type `/` for the menu: `/health`, `/cpu-stress`, `/ram-test`, `/ram-modules`, `/ram-stress`, `/ram-speed`, `/disk-test`, `/surface-scan`, `/gpu-test`, `/media-info`, `/webcam`, `/microphone`, `/audio-test`, `/audio-music`, `/screen-test`, `/video-decode`, `/battery`, `/inventory`, `/input-test`, `/scan`, `/network-check`, `/windows-checkup`, `/windows-events`, `/windows-registry`, `/windows-updates`, `/windows-crashes`, `/autoruns`, `/malware-scan`, plus **`/multimedia`** (devices, camera, microphone, speakers, screen, video decode), **`/full-check`** (health, scan, battery, network, Windows check-up), **`/tests`** (the list) and **`/test-status`**. The AI starts the test, waits, and explains the result |
 | **The phone** | The dashboard's **Tests** card (QR code on console 2): Run buttons, a disk picker, live output, Stop |
 | **The console** | Menu 2 (`sysmedic-tests menu`): pick a test and watch it live; or `sysmedic-tests start TEST [--disk /dev/X] [--minutes N]`, `status`, `log TEST`, `wait TEST`, `stop TEST|all`, `list`, `disks` |
 
-Tests that need a person: **input** (press keys, move and click for 60 s: the events appear on screen or the phone) and **audio** (listen to left/right, speak when it records). Long tests (RAM, surface scan, malware scan) keep running in the background; check them with `/test-status`, menu 2 → s, or the phone. A full RAM test is MemTest86+ from the boot menu.
+Tests that need a person: **input** (press keys, move and click for 60 s: the events appear on screen or the phone), **audio** (listen to left/right, speak when it records), **audio-music** (listen for a weak side, rattle or distortion), **webcam** (watch the camera picture on the laptop's screen) and **microphone** (speak when it records). Long tests (RAM, surface scan, malware scan) keep running in the background; check them with `/test-status`, menu 2 → s, or the phone. A full RAM test is MemTest86+ from the boot menu.
 
 ## The hardware tools (`sysmedic-hwtest`)
 
@@ -46,6 +46,21 @@ On both editions. Results are appended to the session's `hwtest.log` and appear 
 
 On the console (Tests menu, or `sysmedic-hwtest audio-music`) you pick pieces and change the volume while they play: **↑/↓** (or +/−) in 5% steps, **m** mute, **space** next, **q** stop. Try a suspect speaker quiet and loud: rattle often only starts above a certain volume. The phone dashboard and the AI play the whole programme (about 80 s) at 80%; `--track moonlight,fifth` and `--volume 60` choose.
 
+**Multimedia battery (`sysmedic-media`, also tests `media-info`, `webcam`, `microphone`, plus `audio-music`, `gpu-display` and `gpu-video`):**
+
+| Command | What it does | Time |
+|---|---|---|
+| `sysmedic-media info` | Every V4L2 camera (name, bus, pixel formats), speakers and microphones from ALSA, plus GPUs, displays and video decode | 10 s |
+| `sysmedic-media webcam [--seconds 30]` | **Shows the camera's live picture on the laptop's screen** with resolution, frame count and a short status line. q or Esc quits; it also stops by itself. Reports the frame rate, average brightness and black frames. `--list` lists cameras; `--no-preview` captures without the screen; `--snapshot PATH` saves one JPEG (off by default). | 30 s |
+| `sysmedic-media microphone [--seconds 5]` | Records from the default microphone with a live level meter, plays it back, and reports peak/RMS and clipping. Silent input (muted, wrong device, privacy switch) fails with a clear message. The temporary WAV is deleted after playback unless `--save PATH` is given. | 15 s |
+| `sysmedic-media speakers` | The full Beethoven programme below, with left/right, bass, treble, loud attacks and a sweep. On a console you can pick pieces and change the volume live. | 80 s |
+| `sysmedic-media screen` | The full-screen colour patterns (same as `sysmedic-gfx display`). | 90 s |
+| `sysmedic-media video` | Hardware video decode formats the GPU offers (VA-API; same as `sysmedic-gfx video`). | 5 s |
+| `sysmedic-media all` | Device information, camera, microphone, speakers, video decode, then screen patterns. | ~4 min |
+| `sysmedic-media` | Menu for all of the above. | — |
+
+The camera preview needs a Linux framebuffer (`/dev/fb0`). On a laptop whose console is on a DRM device with no fbdev, the camera is still captured and the reason is printed. Standard UVC webcams work; some very new MIPI/IPU6 laptop cameras (Intel IPU6, some Dell/HP models) only expose a raw sensor to `libcamera` and may not work in live Linux even though Windows does. Use `--list` and `dmesg | grep -i uvc` to check; `lsusb` shows whether the camera is on the USB bus at all. A privacy shutter or a hardware camera switch looks exactly like a dead camera: every frame is black.
+
 **Graphics battery (`sysmedic-gfx`, also tests `gpu-info`, `gpu-display`, `gpu-bench`, `gpu-stress`, `gpu-video`):**
 
 | Command | What it does | Time |
@@ -76,6 +91,9 @@ None of the disk tests write. They're safe on a customer's disk even while it's 
 | Very low read speed or high latency | A dying disk, a bad cable/port, or a USB 2.0 link |
 | Machine-check / WHEA / ECC errors | Hardware: CPU, RAM or motherboard. Matches Windows 0x124 crashes |
 | Battery capacity under 70% of design | Worn battery |
+| Camera produces no frames, or every frame is black (`webcam`) | Privacy shutter/switch, USB/camera disabled in firmware, a loose camera cable, or an IPU6/MIPI camera the live Linux driver cannot use |
+| Microphone records silence (`microphone`) | Muted capture, wrong input device, privacy switch, or a dead internal microphone |
+| Microphone clips on normal speech (`microphone`) | Input gain/boost too high, or a faulty codec |
 
 ## The tools behind it (all installed)
 
@@ -83,7 +101,7 @@ None of the disk tests write. They're safe on a customer's disk even while it's 
 - **RAM:** memtester, stressapptest, MemTest86+ 7.00 (boot menu), mbw, tinymembench, lmbench, numactl, pcm (Intel memory bandwidth), stress-ng and sysbench memory stressors, rasdaemon (`ras-mc-ctl --summary`), edac-utils (`edac-util`), dmidecode, decode-dimms (i2c-tools)
 - **Disks:** smartctl, nvme, fio, ioping, bonnie++, badblocks, hdparm, sdparm, sg3-utils, lsscsi, f3 (fake-capacity USB/SD check), iostat, iotop-c
 - **GPU / display:** glmark2-es2-drm, glxinfo (mesa-utils), vkcube/vulkaninfo, intel_gpu_top, radeontop, nvtop, edid-decode, get-edid
-- **Peripherals:** upower, acpi, evtest, libinput, speaker-test/aplay/arecord, v4l2-ctl, bluetoothctl, lsusb, lspci
+- **Peripherals and multimedia:** upower, acpi, evtest, libinput, speaker-test/aplay/arecord, v4l2-ctl, Python Pillow (MJPEG/YUV camera frames), bluetoothctl, lsusb, lspci
 - **Inventory and firmware:** inxi, hwinfo, lshw, dmidecode, fwupdmgr
 
 **(caddy)** also has the long burn-in suite in the advanced toolkit (menu 15).

@@ -1,0 +1,43 @@
+#!/usr/bin/env python3
+"""sysmedic-media — multimedia tests for CraicKen.com SysMedic.
+
+  sysmedic-media                 menu
+  sysmedic-media info            cameras, microphones, speakers, displays and video decode
+  sysmedic-media webcam          live camera picture on the laptop's screen; q or Esc stops
+  sysmedic-media microphone      record a few seconds, show the level, play it back
+  sysmedic-media speakers        the Beethoven speaker programme
+  sysmedic-media screen          full-screen colour patterns
+  sysmedic-media video           hardware video decode formats
+  sysmedic-media all             camera, microphone, speakers, video and screen, about 4 minutes
+
+The camera picture is drawn on the Linux console framebuffer (no desktop needed). It uses the
+standard V4L2 camera interface through v4l2-ctl and decodes MJPEG, YUYV and NV12 with Pillow.
+"""
+import os
+import sys
+
+sys.path.insert(0, "/usr/local/lib/sysmedic")
+# Also check the staging area during deploy-time runs and tests.
+_base = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+_staging_lib = os.path.join(_base, "usr", "local", "lib", "sysmedic")
+if os.path.isdir(_staging_lib):
+    sys.path.insert(0, _staging_lib)
+
+try:
+    import media
+except ImportError as e:  # pragma: no cover - only when the drive is incomplete
+    sys.exit(f"sysmedic-media: {e}\nRebuild the drive: sysmedic-deploy --stick-image")
+
+try:
+    from timing import timed_main
+except ImportError:  # pragma: no cover
+    timed_main = lambda _name: (lambda f: f)  # noqa: E731
+
+
+@timed_main("sysmedic-media")
+def main(args=None):
+    return media.main(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

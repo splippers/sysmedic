@@ -66,7 +66,9 @@ Details: [HARDWARE-TESTING](HARDWARE-TESTING.md)
 
 `report` (temperatures, fans, throttling, battery wear, SMART, machine-check/ECC/PCIe errors) · `cpu` (stress-ng + temperatures) · `ram` (memtester; full test via MemTest86+ at boot) · `disk` (SMART self-test + read-only speed/latency) · `surface` (read-only badblocks) · `gpu` (glmark2) · `input` · `audio` · `battery` · `inventory`. Results go into the job report.
 
-Tools: stress-ng, s-tui, stress, sysbench, memtester, MemTest86+, rasdaemon, edac-utils, lm-sensors, turbostat, cpupower, cpuid, msr-tools, fio, ioping, bonnie++, badblocks, hdparm, sdparm, smartctl, nvme, f3, sg3-utils, lsscsi, glmark2-es2-drm, mesa-utils, vulkan-tools, intel-gpu-tools, radeontop, nvtop, upower, acpi, evtest, libinput-tools, alsa-utils, v4l-utils, bluez, usbutils, pciutils, dmidecode, lshw, hwinfo, inxi, edid-decode, read-edid, fwupd, powertop, sysstat, iotop-c.
+Multimedia (`sysmedic-media`, tests `media-info`, `webcam`, `microphone`, `audio-music`, `gpu-display`, `gpu-video`): live camera picture on the laptop's screen, camera detection and frame/brightness report, microphone record/level/playback with silence and clipping detection, speaker programme, screen patterns and hardware video decode. Also `/multimedia` in the AI menu.
+
+Tools: stress-ng, s-tui, stress, sysbench, memtester, MemTest86+, rasdaemon, edac-utils, lm-sensors, turbostat, cpupower, cpuid, msr-tools, fio, ioping, bonnie++, badblocks, hdparm, sdparm, smartctl, nvme, f3, sg3-utils, lsscsi, glmark2-es2-drm, mesa-utils, vulkan-tools, intel-gpu-tools, radeontop, nvtop, upower, acpi, evtest, libinput-tools, alsa-utils, v4l-utils, Python Pillow, bluez, usbutils, pciutils, dmidecode, lshw, hwinfo, inxi, edid-decode, read-edid, fwupd, powertop, sysstat, iotop-c.
 
 **(caddy)** also has the long burn-in suite in the advanced toolkit (menu 15).
 
