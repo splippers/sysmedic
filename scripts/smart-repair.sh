@@ -284,7 +284,8 @@ check_linux() {
 
     # Check 6: dpkg status (if Debian-based)
     if [ -f "$TMP_MOUNT/var/lib/dpkg/status" ]; then
-        local broken=$(grep -c "Status:.*half\|Status:.*unpacked\|Status:.*config-files" "$TMP_MOUNT/var/lib/dpkg/status" 2>/dev/null || echo 0)
+        local broken=$(grep -c "Status:.*half\|Status:.*unpacked\|Status:.*config-files" "$TMP_MOUNT/var/lib/dpkg/status" 2>/dev/null)
+        [ -z "$broken" ] && broken=0
         if [ "$broken" -gt 0 ]; then
             warn "$broken packages in inconsistent state"
             issues+=("dpkg_broken")
@@ -307,7 +308,7 @@ check_linux() {
     fi
 
     # Return issues array for fix function
-    echo "${issues[@]}" > "/tmp/sysmedic_linux_issues_${index}"
+    printf '%s\n' "${issues[@]}" > "/tmp/sysmedic_linux_issues_${index}"
     echo "${#issues[@]}"
 }
 
@@ -394,7 +395,8 @@ check_windows() {
     fi
 
     # Check 7: Disk check needed
-    local disk_check=$(ntfsck "$dev" 2>/dev/null | grep -c "MODIFIED\|ERROR\|CORRUPT" || echo 0)
+    local disk_check=$(ntfsck "$dev" 2>/dev/null | grep -c "MODIFIED\|ERROR\|CORRUPT")
+    [ -z "$disk_check" ] && disk_check=0
     if [ "$disk_check" -gt 0 ]; then
         warn "NTFS filesystem errors detected"
         issues+=("ntfs_errors")
@@ -412,7 +414,7 @@ check_windows() {
         warn "${#issues[@]} issue(s) found on $dev"
     fi
 
-    echo "${issues[@]}" > "/tmp/sysmedic_win_issues_${index}"
+    printf '%s\n' "${issues[@]}" > "/tmp/sysmedic_win_issues_${index}"
     echo "${#issues[@]}"
 }
 
@@ -434,7 +436,7 @@ check_efi() {
         fail "No EFI system partition found"
         issues+=("efi_part_missing")
         echo "${#issues[@]}"
-        echo "${issues[@]}" > /tmp/sysmedic_efi_issues
+        printf '%s\n' "${issues[@]}" > /tmp/sysmedic_efi_issues
         return 1
     fi
 
@@ -444,7 +446,7 @@ check_efi() {
         fail "Cannot mount EFI partition"
         issues+=("efi_unmountable")
         echo "${#issues[@]}"
-        echo "${issues[@]}" > /tmp/sysmedic_efi_issues
+        printf '%s\n' "${issues[@]}" > /tmp/sysmedic_efi_issues
         return 1
     fi
 
@@ -468,7 +470,8 @@ check_efi() {
 
     # Check 2: EFI NVRAM entries
     if command -v efibootmgr &>/dev/null; then
-        local efi_entries=$(efibootmgr 2>/dev/null | grep -c "Boot[0-9]" || echo 0)
+        local efi_entries=$(efibootmgr 2>/dev/null | grep -c "Boot[0-9]")
+        [ -z "$efi_entries" ] && efi_entries=0
         if [ "$efi_entries" -gt 0 ]; then
             ok "$efi_entries NVRAM boot entries"
             efibootmgr 2>/dev/null | grep "Boot[0-9]" | head -10 | while read line; do
@@ -492,7 +495,7 @@ check_efi() {
         warn "${#issues[@]} EFI issue(s) found"
     fi
 
-    echo "${issues[@]}" > /tmp/sysmedic_efi_issues
+    printf '%s\n' "${issues[@]}" > /tmp/sysmedic_efi_issues
     echo "${#issues[@]}"
 }
 
@@ -508,7 +511,7 @@ fix_linux() {
         return
     fi
 
-    local issues=($(cat "$issues_file"))
+    local -a issues=(); mapfile -t issues < <(grep -v '^$' "$issues_file" || true)
     [ ${#issues[@]} -eq 0 ] && return
 
     echo ""
@@ -650,7 +653,7 @@ fix_windows() {
         return
     fi
 
-    local issues=($(cat "$issues_file"))
+    local -a issues=(); mapfile -t issues < <(grep -v '^$' "$issues_file" || true)
     [ ${#issues[@]} -eq 0 ] && return
 
     echo ""
@@ -731,7 +734,7 @@ fix_efi() {
         return
     fi
 
-    local issues=($(cat "$issues_file"))
+    local -a issues=(); mapfile -t issues < <(grep -v '^$' "$issues_file" || true)
     [ ${#issues[@]} -eq 0 ] && return
 
     local efi_dev=$(find_efi_part)

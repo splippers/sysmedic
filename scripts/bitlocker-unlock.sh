@@ -70,9 +70,15 @@ case "$method" in
         echo -e "  ${YELLOW}Format:${NC} XXXXXX-XXXXXX-XXXXXX-XXXXXX-XXXXXX-XXXXXX-XXXXXX-XXXXXX"
         echo -e "  ${YELLOW}Or:${NC}     XXXXXXXXX-XXXXXXX-XXXXXXX-XXXXXXX-XXXXXXX-XXXXXXX-XXXXXXX"
         echo ""
-        read -p "  Recovery key: " rec_key
+        # Hidden prompt — the recovery key is a secret. Keep the secret OUT of
+        # the command line where possible: method 3 (BEK file) is the safe path
+        # (the file is referenced, never the key itself). This path still
+        # passes the key to dislocker via argv, which is visible in `ps` —
+        # prefer method 3 when you have the key file.
+        read -s -p "  Recovery key: " rec_key
+        echo ""
         rec_key=$(echo "$rec_key" | tr -d ' \t-')
-        
+
         echo ""
         info "Unlocking $BLK_DEV..."
         mkdir -p /mnt/bitlocker
@@ -85,6 +91,8 @@ case "$method" in
         echo ""
         info "Unlocking $BLK_DEV with user password..."
         mkdir -p /mnt/bitlocker
+        # Same caveat as the recovery key above: the password ends up in argv
+        # (visible in `ps`). Method 3's BEK-file flow is the safe path.
         dislocker -V "$BLK_DEV" -u"$user_pass" -r -- /mnt/bitlocker 2>&1
         ;;
     3)
@@ -146,8 +154,10 @@ else
     echo ""
     echo "  Tips:"
     echo "    • Double-check the 48-digit recovery key format"
+    echo "    • Prefer method 3 (BEK file): the key file is referenced, not exposed"
+    echo "      on the command line"
     echo "    • Try with -s flag (skip state check):"
-    echo "      dislocker -V $BLK_DEV -p'<key>' -s -- /mnt/bitlocker"
+    echo "      dislocker -V $BLK_DEV -f <bek-file> -s -- /mnt/bitlocker"
     echo "    • Dump metadata to diagnose:"
     echo "      dislocker -V $BLK_DEV -v"
 fi

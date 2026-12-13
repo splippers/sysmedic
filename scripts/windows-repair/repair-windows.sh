@@ -41,17 +41,22 @@ if [ ${#windows_parts[@]} -eq 0 ]; then
     exit 1
 fi
 
-# Step 2: Choose action
-header "Repair Options"
-echo "  1) NTFS filesystem check & repair"
-echo "  2) Fix Windows BCD (boot loader)"
-echo "  3) Fix NTFS boot sector"
-echo "  4) Repair Windows Registry (chntpw)"
-echo "  5) Mount Windows partition for data access"
-echo "  6) Restore Windows Boot Manager (UEFI)"
-echo "  0) Back to menu"
-echo ""
-read -p "  Choose [0-6]: " action
+# Step 2: Choose action — pass the action as an argument (e.g. repair-windows.sh 2)
+# instead of feeding a single line on stdin, which leaves every later read
+# empty. The action menu only shows when run interactively.
+action="${1:-}"
+if [ -z "$action" ]; then
+    header "Repair Options"
+    echo "  1) NTFS filesystem check & repair"
+    echo "  2) Fix Windows BCD (boot loader)"
+    echo "  3) Fix NTFS boot sector"
+    echo "  4) Repair Windows Registry (chntpw)"
+    echo "  5) Mount Windows partition for data access"
+    echo "  6) Restore Windows Boot Manager (UEFI)"
+    echo "  0) Back to menu"
+    echo ""
+    read -p "  Choose [0-6]: " action
+fi
 
 case "$action" in
     1)

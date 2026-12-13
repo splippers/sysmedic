@@ -3,6 +3,9 @@
 /SYSMEDIC-AGENT.md
 auth/auth.token
 build/tests/fixtures/
+# extracted stick/caddy roots from an older kit build (root-owned, reproducible); never commit them
+/build/root/
+/build/root-lite/
 *.iso
 *.img
 __pycache__/

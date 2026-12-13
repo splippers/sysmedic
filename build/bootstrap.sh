@@ -17,6 +17,10 @@ UBUNTU_ISO=ubuntu-24.04.5-live-server-amd64.iso
 UBUNTU_URL=https://releases.ubuntu.com/$UBUNTU_RELEASE
 OPENCODE_VERSION=1.18.34
 OLLAMA_VERSION=0.23.4
+# Pinned release checksums, checked against the pinned versions above. If you bump a version, bump the checksum
+# in the same commit — the fetch stops on a mismatch rather than install a stranger's build.
+OPENCODE_SHA256=0f22479647226d1d2dd99595d20082ee7bda3870b62dc6a90b41efc1a71d7e9a
+OLLAMA_SHA256=c0822ce85413647f8502862c7179740311f271fcff8f21d61c6d352729f4c28d
 MODELS="qwen2.5:3b qwen2.5:7b"
 KERNEL=linux-generic-hwe-24.04         # kernel 7.0 on 24.04.5: current Wi-Fi/GPU support
 CADDY_IMAGE_SIZE=40G                   # when building a caddy into an image file
@@ -24,6 +28,12 @@ CADDY_IMAGE_SIZE=40G                   # when building a caddy into an image fil
 REPO=$(cd "$(dirname "$(realpath "$0")")/.." && pwd)
 say()  { echo -e "\033[1m==>\033[0m $*"; }
 die()  { echo -e "\033[1;31mERROR:\033[0m $*" >&2; exit 1; }
+download_verified() { # OUT URL EXPECTED_SHA256
+    local out=$1 url=$2 want=$3
+    curl -fsSL -o "$out" "$url" || die "download failed: $url"
+    echo "$want  $out" | sha256sum -c --quiet - || die "checksum mismatch for $(basename "$out") — expected $want (delete $out and retry)"
+    echo "  checksum OK"
+}
 need() { for c in "$@"; do command -v "$c" >/dev/null || die "missing '$c' on the build PC (see docs/BUILDING.md: prerequisites)"; done; }
 
 # ── chroot with network; services can't start inside it ──────────────────────
@@ -124,19 +134,25 @@ cmd_fetch() {
 
     say "OpenCode $OPENCODE_VERSION"
     mkdir -p downloads/opencode
-    curl -fsSL "https://github.com/anomalyco/opencode/releases/download/v$OPENCODE_VERSION/opencode-linux-x64.tar.gz" | tar -xz -C downloads/opencode
+    download_verified downloads/opencode/opencode-linux-x64.tar.gz "https://github.com/anomalyco/opencode/releases/download/v$OPENCODE_VERSION/opencode-linux-x64.tar.gz" "$OPENCODE_SHA256"
+    tar -xzf downloads/opencode/opencode-linux-x64.tar.gz -C downloads/opencode
+    rm -f downloads/opencode/opencode-linux-x64.tar.gz      # the drive installs the extracted tree only
     downloads/opencode/opencode --version
 
     say "Ollama $OLLAMA_VERSION"
     rm -rf downloads/ollama; mkdir -p downloads/ollama
-    curl -fsSL "https://github.com/ollama/ollama/releases/download/v$OLLAMA_VERSION/ollama-linux-amd64.tar.zst" | zstd -dc | tar -x -C downloads/ollama
+    download_verified downloads/ollama/ollama-linux-amd64.tar.zst "https://github.com/ollama/ollama/releases/download/v$OLLAMA_VERSION/ollama-linux-amd64.tar.zst" "$OLLAMA_SHA256"
+    zstd -dc downloads/ollama/ollama-linux-amd64.tar.zst | tar -x -C downloads/ollama
     rm -rf downloads/ollama/lib/ollama/cuda_* downloads/ollama/lib/ollama/rocm* 2>/dev/null || true   # CPU only
+    rm -f downloads/ollama/ollama-linux-amd64.tar.zst      # ~1.2 GB; the drive installs the extracted tree only
 
     say "Offline models: $MODELS (about 6.6 GB, into ./ollama-models)"
     mkdir -p ollama-models
     OLLAMA_MODELS=$PWD/ollama-models OLLAMA_HOST=127.0.0.1:11499 downloads/ollama/bin/ollama serve >ollama-fetch.log 2>&1 &
     local pid=$!; trap 'kill $pid 2>/dev/null' EXIT
-    for _ in $(seq 1 30); do curl -sf http://127.0.0.1:11499/api/version >/dev/null && break; sleep 1; done
+    local ollama_up=0
+    for _ in $(seq 1 30); do curl -sf http://127.0.0.1:11499/api/version >/dev/null && { ollama_up=1; break; }; sleep 1; done
+    [ "$ollama_up" = 1 ] || die "Ollama did not answer on 127.0.0.1:11499 within 30 s (see ollama-fetch.log) — not pulling models against a dead server"
     for m in $MODELS; do OLLAMA_HOST=127.0.0.1:11499 downloads/ollama/bin/ollama pull "$m"; done
     kill $pid; trap - EXIT
     say "OpenCode plugin library (npm packages checked against build/opencode-plugin/package-lock.json)"

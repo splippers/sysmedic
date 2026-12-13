@@ -6,6 +6,8 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 TARGET=$1
+TMP=$(mktemp -d "${TMPDIR:-/tmp}/make-stick.XXXXXX")
+trap 'rm -rf "$TMP"' EXIT
 ISO=${ISO:-sysmedic-v2.iso}
 LITE=${LITE:-0}                    # Stick Lite: cloud AI only, so no Ollama runtime or models on the persistence partition
 HERE=$(dirname "$(readlink -f "$0")")                      # the repo's build/ (the kit's copy is a symlink to it)
@@ -29,7 +31,7 @@ sudo dd if="$ISO" of="$TARGET" bs=4M conv=fsync,notrunc status=none
 sync
 
 # Keep xorriso's hybrid MBR entries (protective 0xEE + boot flag) — sgdisk rewrites them
-sudo dd if="$TARGET" of=mbr-parts.bin bs=1 skip=446 count=66 status=none
+sudo dd if="$TARGET" of="$TMP/mbr-parts.bin" bs=1 skip=446 count=66 status=none
 sudo sgdisk -e "$TARGET" >/dev/null                          # move backup GPT to the real end of disk
 if [ "$XCHG_MIB" -gt 0 ]; then
     # Persistence stops short of the end; the last partition is the exchange partition, the only one Windows will show
@@ -39,7 +41,7 @@ else
     sudo sgdisk -a 2048 -n 4:0:0 -t 4:8300 -c 4:FOG_AMB_PERSIST "$TARGET" >/dev/null
 fi
 sudo python3 "$HERE/xchg_layout.py" hide "$TARGET"          # the ISO and gap partitions are "basic data": hide them from Windows
-sudo dd if=mbr-parts.bin of="$TARGET" bs=1 seek=446 conv=notrunc,fsync status=none
+sudo dd if="$TMP/mbr-parts.bin" of="$TARGET" bs=1 seek=446 conv=notrunc,fsync status=none
 sudo sgdisk -v "$TARGET" | grep -q 'No problems found' || { echo "GPT verify failed"; exit 1; }
 
 if [ -b "$TARGET" ]; then
@@ -76,10 +78,26 @@ for m in $MODELS; do
     done
 done
 
-# Virus signatures for offline malware scans (owned by the image's clamav user so freshclam can update them)
+# Virus signatures for offline malware scans, owned by the *image's* clamav account so freshclam can
+# update them. Its numeric uid:gid can differ from this build PC's, so read it from the stick root when
+# available; CLAMAV_OWNER=uid:gid overrides. Never silently chown to a hardcoded pair.
+clamav_owner() {
+    local ids=${CLAMAV_OWNER:-}
+    [ -n "$ids" ] || ids=$(getent passwd clamav 2>/dev/null | awk -F: 'NR==1{print $3":"$4}')
+    [ -n "$ids" ] || ids=$(awk -F: '$1=="clamav"{print $3":"$4; exit}' "${STICK_ROOT:-/nonexistent}/etc/passwd" 2>/dev/null || true)
+    if ! [[ "$ids" =~ ^[0-9]+:[0-9]+$ ]]; then
+        echo "warning: no clamav account found (set CLAMAV_OWNER=uid:gid); leaving the signatures owned by 104:107" >&2
+        ids=104:107
+    fi
+    echo "$ids"
+}
 sudo mkdir -p $P/clamav
-sudo cp clamav/*.cvd clamav/*.sign $P/clamav/ 2>/dev/null || true
-sudo chown -R 104:107 $P/clamav
+if compgen -G "clamav/*.c[vl]d" >/dev/null || compgen -G "clamav/*.sign" >/dev/null; then
+    sudo cp clamav/*.c[vl]d clamav/*.sign $P/clamav/ 2>/dev/null || true
+else
+    echo "warning: no ClamAV signatures in $(pwd)/clamav; the stick will fetch them when online" >&2
+fi
+sudo chown -R "$(clamav_owner)" $P/clamav
 
 sudo tee $P/README.txt >/dev/null <<'EOF'
 SysMedic persistence partition (label FOG_AMB_PERSIST)
@@ -96,7 +114,11 @@ EOF
 sync
 [ "$LITE" = 1 ] || sudo du -sh $P/ollama
 df -h $P | tail -1
+[ -f "$P/README.txt" ] || { echo "ERROR: persistence partition is incomplete (README.txt missing)"; exit 1; }
+sync
 sudo umount pmnt
+sudo e2fsck -fn "$PART" >/dev/null 2>&1 || { echo "ERROR: persistence partition failed e2fsck after writing"; exit 1; }
+echo "Persistence partition verified (ext4 clean)"
 
 if [ "$XCHG_MIB" -gt 0 ]; then
     # The exchange partition: exFAT (Windows reads and writes it natively, Linux has a kernel driver, no 4 GB file limit)

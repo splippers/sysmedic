@@ -120,7 +120,7 @@ PYEOF
                 for part in $(lsblk -nr -o NAME,FSTYPE 2>/dev/null | grep -E 'ext4|ntfs|hfsplus|apfs|xfs|btrfs' | awk '{print $1}'); do
                     dev="/dev/$part"
                     mkdir -p /mnt/tmp_os_scan 2>/dev/null
-                    if mount "$dev" /mnt/tmp_os_scan 2>/dev/null; then
+                    if mount -o ro "$dev" /mnt/tmp_os_scan 2>/dev/null; then
                         if [ -f /mnt/tmp_os_scan/etc/os-release ]; then
                             echo "  🐧 Linux: $(grep PRETTY_NAME /mnt/tmp_os_scan/etc/os-release 2>/dev/null | cut -d= -f2 | tr -d '"') on $dev"
                         elif [ -d /mnt/tmp_os_scan/Windows/System32 ]; then
@@ -136,7 +136,7 @@ PYEOF
                 rmdir /mnt/tmp_os_scan 2>/dev/null
                 echo ""
                 echo -e "${BOLD}=== SMART Status ===${NC}"
-                for disk in nvme0n1 sda sdb sdc; do
+                for disk in $(lsblk -dno NAME | grep -E '^(sd|nvme|mmcblk)'); do
                     [ -b "/dev/$disk" ] || continue
                     if command -v smartctl &>/dev/null; then
                         echo "  $disk: $(smartctl -H /dev/$disk 2>/dev/null | grep -E 'SMART overall-health|PASSED|FAILED' | head -1)"
@@ -314,11 +314,11 @@ menu_windows() {
             3)  show_header "  DIAGNOSE WINDOWS";      [ -x "$SCRIPTS/windows-repair/diagnose-windows.sh" ] && bash "$SCRIPTS/windows-repair/diagnose-windows.sh" || echo -e "  ${RED}Script not found${NC}"; pause ;;
             4)  show_header "  FIX WINDOWS UPDATE";    [ -x "$SCRIPTS/windows-repair/repair-updates.sh" ] && bash "$SCRIPTS/windows-repair/repair-updates.sh" || echo -e "  ${RED}Script not found${NC}"; pause ;;
             5)  show_header "  NTFS CHECK & REPAIR";   bash "$SCRIPTS/windows-repair/repair-windows.sh"; pause ;;
-            6)  show_header "  FIX BCD BOOTLOADER";    bash "$SCRIPTS/windows-repair/repair-windows.sh" 2>/dev/null <<< "2"; pause ;;
-            7)  show_header "  FIX NTFS BOOT SECTOR";  bash "$SCRIPTS/windows-repair/repair-windows.sh" 2>/dev/null <<< "3"; pause ;;
-            8)  show_header "  RESET WINDOWS PASSWORD"; bash "$SCRIPTS/windows-repair/repair-windows.sh" 2>/dev/null <<< "4"; pause ;;
-            9)  show_header "  RESTORE EFI BOOT MANAGER"; bash "$SCRIPTS/windows-repair/repair-windows.sh" 2>/dev/null <<< "6"; pause ;;
-            10) show_header "  MOUNT WINDOWS PARTITION"; bash "$SCRIPTS/windows-repair/repair-windows.sh" 2>/dev/null <<< "5"; pause ;;
+            6)  show_header "  FIX BCD BOOTLOADER";    bash "$SCRIPTS/windows-repair/repair-windows.sh" 2; pause ;;
+            7)  show_header "  FIX NTFS BOOT SECTOR";  bash "$SCRIPTS/windows-repair/repair-windows.sh" 3; pause ;;
+            8)  show_header "  RESET WINDOWS PASSWORD"; bash "$SCRIPTS/windows-repair/repair-windows.sh" 4; pause ;;
+            9)  show_header "  RESTORE EFI BOOT MANAGER"; bash "$SCRIPTS/windows-repair/repair-windows.sh" 6; pause ;;
+            10) show_header "  MOUNT WINDOWS PARTITION"; bash "$SCRIPTS/windows-repair/repair-windows.sh" 5; pause ;;
             11) show_header "  RECOVER WINDOWS DATA";  [ -x "$SCRIPTS/windows-repair/recover-windows.sh" ] && bash "$SCRIPTS/windows-repair/recover-windows.sh" || echo -e "  ${RED}Script not found${NC}"; pause ;;
             0)  break ;;
             *)  echo -e "  ${RED}Invalid choice${NC}"; sleep 1 ;;
@@ -387,7 +387,7 @@ menu_utilities() {
                         echo -e "  ${YELLOW}WARNING: This will DESTROY all data on $dst!${NC}"
                         if confirm_yes; then
                             echo -e "\n  ${CYAN}Starting ddrescue clone...${NC}"
-                            ddrescue --verbose --force "$src" "$dst" "/root/reports/ddrescue_$(basename $src)_mapfile.log"
+                            ddrescue --verbose --force "$src" "$dst" "/root/reports/ddrescue_$(basename "$src")_mapfile.log"
                             echo -e "\n  Done. Mapfile saved to /root/reports/"
                         fi
                         ;;

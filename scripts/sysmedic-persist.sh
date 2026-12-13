@@ -36,10 +36,18 @@ ensure_structure() {
             ln -sf "$PERSIST_REPORTS" /root/reports
         fi
     elif [ -d /root/reports ]; then
-        # Move existing reports to persistent storage
-        cp -r /root/reports/* "$PERSIST_REPORTS"/ 2>/dev/null
-        rm -rf /root/reports
-        ln -sf "$PERSIST_REPORTS" /root/reports
+        # Move existing reports to persistent storage — but only delete the
+        # source AFTER the copy succeeds. A failed/partial copy must not
+        # silently destroy the source.
+        if cp -a /root/reports/. "$PERSIST_REPORTS"/ 2>/dev/null; then
+            if rm -rf /root/reports 2>/dev/null; then
+                ln -sf "$PERSIST_REPORTS" /root/reports
+            else
+                warn "Could not remove /root/reports after verified copy — source kept"
+            fi
+        else
+            warn "Report copy to persistence failed — keeping /root/reports intact"
+        fi
     else
         ln -sf "$PERSIST_REPORTS" /root/reports
     fi

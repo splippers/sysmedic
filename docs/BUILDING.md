@@ -125,5 +125,5 @@ What is trimmed is listed in `build/lite/purge-packages.txt` and `build/lite/pur
 | `ISO checksum mismatch` | Delete `downloads/*.iso` and run `fetch` again |
 | `./root already exists` | `stick-base` won't overwrite a system you've built on; move `root/` away to start over |
 | Package install failed during deploy | A temporary mirror problem: run the deploy again. If it persists, `sudo chroot root apt-get check` shows why |
-| The stick boots the Ubuntu installer | The ISO was built with the installer layers in; rebuild with the current `build-iso.sh` |
+| The stick boots the Ubuntu installer | The ISO was built with the installer layers in; rebuild with the current `build/build-iso.sh` (the repo's builder; the kit holds a symlink to it) |
 | QEMU: OpenCode crashes immediately | Use `-cpu host` (it needs AVX) |

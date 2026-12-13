@@ -364,14 +364,20 @@ deploy_caddy() {
         chroot_run "$root" update-grub 2>&1 | grep -E '^Found|done' || true
     fi
     [ -n "$esp" ] && removable_boot "$root/boot/efi"
-    # Copy stick ISO to caddy for in-field stick updates (if stick image was built)
-    local kit_root; kit_root=$(cd "$(realpath "$ST")/../.." && pwd)
-    if [ -f "$kit_root/build/sysmedic-v2.iso" ]; then
+    # Copy stick ISO to caddy for in-field stick updates (if stick image was built).
+    # The ISO is written to the kit dir ($KIT), not the repo: the kit's build/ staging is a
+    # symlink, so resolving $ST through realpath would land on the repo — and the ISO never
+    # exists there — which made this silently do nothing.
+    if [ -f "$KIT/$ISO" ]; then
         say "Copying stick ISO to caddy for field stick updates…"
         sudo mkdir -p "$root/srv/sysmedic/stick-images"
-        sudo cp "$kit_root/build/sysmedic-v2.iso" "$root/srv/sysmedic/stick-images/"
-        sudo cp "$kit_root/build/stick-test.img" "$root/srv/sysmedic/stick-images/" 2>/dev/null || true
-        say "Stick ISO ready at /srv/sysmedic/stick-images/sysmedic-v2.iso"
+        sudo cp "$KIT/$ISO" "$root/srv/sysmedic/stick-images/" || die "Could not copy $KIT/$ISO to the caddy (disk full?)"
+        sudo cp "$KIT/$TESTIMG" "$root/srv/sysmedic/stick-images/" 2>/dev/null || true
+        [ "$(sudo stat -c %s "$root/srv/sysmedic/stick-images/$ISO")" = "$(stat -c %s "$KIT/$ISO")" ] || \
+            die "The stick ISO copy on the caddy is incomplete: field stick updates would use a truncated image"
+        say "Stick ISO ready at /srv/sysmedic/stick-images/$ISO"
+    else
+        say "No stick image in the kit ($KIT/$ISO) — skipping the field stick-update copy"
     fi
     sync
     say "Caddy updated. Safe to unplug once this finishes."
@@ -425,9 +431,15 @@ BUNDLE_EXCLUDE=(WIKI.md caddy-build.log ROADMAP.md auth 'build/*' docs/BUILDING.
 BUNDLE_INCLUDE=(build/staging build/sysmedic-deploy build/opencode-brand.py)
 
 build_release() {
-    local publish=${1:-} repo out v cm ct tag
+    local publish=${1:-} repo out v cm ct tag untracked
     repo=$(cd "$(realpath "$ST")/../.." && pwd); out=$KIT/release
     git -C "$repo" diff --quiet HEAD && git -C "$repo" diff --cached --quiet || die "Commit your changes first: a release is built from a commit"
+    # git archive only ships committed files: an untracked staging file would vanish from the public
+    # bundle with no warning. Check the paths that make up the release, not the whole worktree (local
+    # data dirs such as shoe-size-guide/ are deliberately untracked and must not block a release).
+    untracked=$(git -C "$repo" status --porcelain --untracked-files=all -- \
+        build/staging docs usr-local-bin scripts build/sysmedic-deploy build/opencode-brand.py | grep '^??' || true)
+    [ -z "$untracked" ] || die "Untracked files would be missing from the release: $(echo "$untracked" | head -5 | tr '\n' ' ')"
     [ -f "$SIGNING_KEY" ] || die "No signing key ($SIGNING_KEY). Create it once: ssh-keygen -t ed25519 -f $SIGNING_KEY -C sysmedic-release"
     v=$(version); cm=$(git -C "$repo" rev-parse HEAD); ct=$(git -C "$repo" log -1 --format=%ct); tag="r$ct-${cm:0:8}"
     rm -rf "$out"; mkdir -p "$out/tree"
@@ -523,7 +535,7 @@ build_stick_image() {
         [ "$isosz" -lt 1500000000 ] || die "Stick Lite ISO is $((isosz / 1000000)) MB: too big for a 4 GB stick with room for persistence (trim build/lite/purge-*.txt)"
     fi
     rm -f "$TESTIMG"; truncate -s "$(sudo blockdev --getsize64 "${STICK_DEV:-/dev/null}" 2>/dev/null || { [ "$LITE" = 1 ] && echo 3699999744 || echo 15376318464; })" "$TESTIMG"
-    ISO=$ISO LITE=$LITE SYSMEDIC_VERSION=${DEPLOYED_VERSION:-} ./make-stick.sh "$TESTIMG" | tail -1
+    ISO=$ISO LITE=$LITE SYSMEDIC_VERSION=${DEPLOYED_VERSION:-} STICK_ROOT=$STICK_ROOT ./make-stick.sh "$TESTIMG" | tail -1
     say "Stick image ready: $ISO, $TESTIMG (test with QEMU before writing)"
 }
 
@@ -572,7 +584,7 @@ deploy_stick() {
         say "Saved the exchange partition's INBOX and EXPORT → $xsave"
     fi
     say "Writing the stick (about 15–20 minutes on a USB 2.0 stick)"
-    ISO=$ISO LITE=$LITE SYSMEDIC_VERSION=${DEPLOYED_VERSION:-} XCHG_RESTORE=$xsave ./make-stick.sh "$dev" | tail -1
+    ISO=$ISO LITE=$LITE SYSMEDIC_VERSION=${DEPLOYED_VERSION:-} STICK_ROOT=$STICK_ROOT XCHG_RESTORE=$xsave ./make-stick.sh "$dev" | tail -1
     sudo python3 "$XCHG_PY" check "$dev" || die "Windows would show a partition other than the exchange partition"
     say "Verifying the written image against the tested one"
     local size pstart; size=$(stat -c %s "$ISO")

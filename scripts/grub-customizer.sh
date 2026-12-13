@@ -58,6 +58,8 @@ backup_config() {
     if [ -f "$GRUB_DIR/grub" ]; then
         cp "$GRUB_DIR/grub" "$BACKUP_DIR/grub.default.bak"
     fi
+    # Keep the backup history bounded: repeated installs must not fill the rescue root with copies.
+    ls -dt /root/sysmedic-backups/grub-*/ 2>/dev/null | tail -n +6 | xargs -r rm -rf || true
 }
 
 # ──────────────────────────────────────────────
@@ -184,7 +186,7 @@ create_menu_entries() {
     for k in /boot/vmlinuz-*; do
         [ -f "$k" ] || continue
         local ver="${k#/boot/vmlinuz-}"
-        if [ -z "$latest_version" ] || [ "$ver" ">" "$latest_version" ]; then
+        if [ -z "$latest_version" ] || { [ "$ver" != "$latest_version" ] && [ "$(printf '%s\n%s\n' "$ver" "$latest_version" | sort -V | tail -1)" = "$ver" ]; }; then
             latest_version="$ver"
             latest_kernel="$k"
         fi
@@ -212,8 +214,6 @@ create_menu_entries() {
         printf '# This file is managed by SysMedic — do not edit manually.\n'
         printf '#\n'
         printf '# Generated: %s\n' "$gen_date"
-        printf '\n'
-        printf 'set -e\n'
         printf '\n'
         printf '# Only proceed if generating real config\n'
         printf 'if [ -z "${pkgdata_dir+x}" ] && [ -z "${bootloader_id+x}" ]; then\n'
@@ -447,7 +447,7 @@ show_status() {
     echo -e "  ${CYAN}GRUB output:${NC}"
     if [ -f "$GRUB_OUTPUT" ]; then
         local entry_count
-        entry_count=$(grep -c "^menuentry" "$GRUB_OUTPUT" 2>/dev/null || echo 0)
+        entry_count=$(grep -c "^menuentry" "$GRUB_OUTPUT" 2>/dev/null) || entry_count=0
         echo "    ${GRUB_OUTPUT}:  ${entry_count} menu entries"
         echo "    Size: $(du -h "$GRUB_OUTPUT" | cut -f1)"
         echo "    Modified: $(stat -c '%y' "$GRUB_OUTPUT" 2>/dev/null | cut -d. -f1)"
@@ -532,7 +532,7 @@ regenerate_grub() {
 
     if [ -f "$GRUB_OUTPUT" ]; then
         local entry_count
-        entry_count=$(grep -c "^menuentry" "$GRUB_OUTPUT" 2>/dev/null || echo 0)
+        entry_count=$(grep -c "^menuentry" "$GRUB_OUTPUT" 2>/dev/null) || entry_count=0
         ok "GRUB config generated: ${entry_count} menu entries"
     else
         fail "GRUB config generation failed"

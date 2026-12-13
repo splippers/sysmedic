@@ -111,7 +111,7 @@ GRUB2_CFG="$WORK_DIR/boot/grub2/grub.cfg"
 
 if [ -f "$GRUB_CFG" ]; then
     echo "  Found: $GRUB_CFG"
-    initrd_lines=$(grep -c "initrd" "$GRUB_CFG" 2>/dev/null || echo 0)
+    initrd_lines=$(grep -c "initrd" "$GRUB_CFG" 2>/dev/null) || initrd_lines=0
     echo "  initrd entries: $initrd_lines"
     # Show first menu entry's root and initrd
     echo "  First entry:"
@@ -147,8 +147,6 @@ done
 cp /etc/resolv.conf "$WORK_DIR/etc/resolv.conf"
 
 chroot "$WORK_DIR" bash -c '
-set -x
-
 # Find kernel version
 KERNEL=$(ls /lib/modules/ 2>/dev/null | sort -V | tail -1)
 if [ -z "$KERNEL" ]; then

@@ -8,6 +8,7 @@ The community is generated ON the target (openssl rand) and kept in /etc/snmp/.r
 printed or copied through this script. Read it on the host (sudo cat /etc/snmp/.read-community) to point a poller at it.
 An existing /etc/snmp/snmpd.conf is saved once as snmpd.conf.pre-albatross. With ufw active, UDP 161 is opened to NET only.
 """
+import hashlib
 import subprocess
 import sys
 from pathlib import Path
@@ -59,7 +60,8 @@ echo "$(hostname): snmpd $(systemctl is-active snmpd); listening on $(ss -lun | 
 
 def run(host, net, ufw):
     ssh = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", host]
-    tag = str(abs(hash(host)) % 100000)
+    # Deterministic per-host tag for the temp file names (hash() is randomized per process)
+    tag = hashlib.sha256(str(host).encode()).hexdigest()[:8]
     for name, body in (("albatross-metrics.sh", METRICS.read_text()), ("snmpd.conf.tail", CONF_TAIL)):
         r = subprocess.run(ssh + [f"cat > /tmp/{name}.{tag}"], input=body, text=True, capture_output=True)
         if r.returncode:

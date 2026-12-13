@@ -106,8 +106,9 @@ connect_password() {
     
     header "Connecting to '$ssid'..."
     
-    # Generate wpa_supplicant config
-    cat > /tmp/wpa-sysmedic.conf << EOF
+    # Generate wpa_supplicant config (the file holds the PSK in plaintext,
+    # so it is written with 600 permissions — never world-readable)
+    ( umask 077; cat > /tmp/wpa-sysmedic.conf << EOF )
 ctrl_interface=/var/run/wpa_supplicant
 ap_scan=1
 network={
@@ -116,6 +117,7 @@ network={
     key_mgmt=WPA-PSK
 }
 EOF
+    chmod 600 /tmp/wpa-sysmedic.conf 2>/dev/null || true
     
     # Kill any existing wpa_supplicant on this interface
     kill $(cat /var/run/wpa_supplicant/$iface 2>/dev/null) 2>/dev/null || true
@@ -191,8 +193,9 @@ connect_wps() {
                 else
                     warn "Connected but getting IP..."
                 fi
-                # Save config for next boot
-                wpa_cli -i "$iface" save_config 2>/dev/null
+                # Do NOT save the credential to disk here — wpa_cli save_config
+                # would persist the PSK to /etc/wpa_supplicant/wpa_supplicant.conf.
+                # Persistence happens through the Session/auto-connect path below.
                 return 0
                 ;;
             "4WAY_HANDSHAKE"|"GROUP_HANDSHAKE")
@@ -222,24 +225,16 @@ save_auto_connect() {
     header "Save this network for auto-connect?"
     echo ""
     echo -e "  ${YELLOW}Save '$ssid' so SysMedic auto-connects on next boot?${NC}"
-    echo -e "  ${CYAM}1) Yes${NC}"
+    echo -e "  ${CYAN}1) Yes${NC}"
     echo -e "  ${CYAN}2) No, just this session${NC}"
     echo ""
     read -p "  Choose [1/2]: " save_choice
     if [ "$save_choice" = "1" ]; then
-        # Copy wpa_supplicant config to persistence if available
-        if [ -d /mnt/persist ]; then
-            mkdir -p /mnt/persist/etc
-            cp /tmp/wpa-sysmedic.conf /mnt/persist/etc/wpa_supplicant.conf 2>/dev/null
-            ok "Saved to /mnt/persist/etc/wpa_supplicant.conf"
-        else
-            mkdir -p /etc/wpa_supplicant
-            cp /tmp/wpa-sysmedic.conf /etc/wpa_supplicant/wpa_supplicant.conf 2>/dev/null
-            ok "Saved to /etc/wpa_supplicant/wpa_supplicant.conf"
-        fi
-        # Also create a networkd/netplan drop-in for auto-connect
-        mkdir -p /mnt/persist/etc/systemd/network/ 2>/dev/null || true
-        ok "Network will auto-connect on next boot"
+        # The PSK is deliberately NOT copied to persistence: a plaintext key
+        # on the persistence partition is readable by any future booting OS.
+        # The connection works for this session only; re-connect after a reboot.
+        info "Not saved — the PSK is not persisted to disk (session only)."
+        info "To auto-connect on next boot, re-enter the network in SysMedic."
     else
         info "OK, session-only."
     fi
@@ -256,7 +251,7 @@ main_menu() {
     fi
     
     info "Found wireless interface: $iface"
-    iface_up "$iface"
+    iface_up "$iface" || warn "Could not confirm $iface is ready; trying to scan anyway"
     
     # Scan
     scan_networks "$iface" || return 1
@@ -311,7 +306,7 @@ main_menu() {
             case "$method" in
                 1) connect_wps "$iface" "$ssid" ;;
                 2)
-                    read -p "  Enter WiFi password: " pass
+                    read -s -p "  Enter WiFi password: " pass
                     connect_password "$iface" "$ssid" "$pass"
                     if [ $? -eq 0 ]; then
                         save_auto_connect "$iface" "$ssid"

@@ -116,8 +116,10 @@ run_cpu_stress() {
     show_header "  CPU STRESS TEST"
     local ncpus
     ncpus=$(detect_ncpus)
-    local duration
-    duration=$(prompt_duration 10)
+    # Accept the duration as an optional argument (burn-in passes it through);
+    # otherwise prompt for it like the standalone flow.
+    local duration="${1:-}"
+    if [ -z "$duration" ]; then duration=$(prompt_duration 10); fi
     local logfile="${REPORT_DIR}/cpu-stress.log"
 
     section "CPU Stress Test (${duration} min, ${ncpus} cores)"
@@ -158,8 +160,8 @@ run_cpu_stress() {
 # ──────────────────────────────────────────────
 run_memory_stress() {
     show_header "  MEMORY STRESS TEST"
-    local duration
-    duration=$(prompt_duration 10)
+    local duration="${1:-}"
+    if [ -z "$duration" ]; then duration=$(prompt_duration 10); fi
     local logfile="${REPORT_DIR}/memory-stress.log"
 
     section "Memory Stress Test (${duration} min)"
@@ -318,8 +320,9 @@ run_smart_long() {
             echo -e "${BOLD}  SMART Long Test Status — ${disk}${NC}"
             smartctl -l selftest "$disk" 2>/dev/null | tail -15
             echo ""
-            # Check if completed
-            if smartctl -l selftest "$disk" 2>/dev/null | grep -q "Self-test execution status:"; then
+            # Check if still running: the status line always prints, so a
+            # plain "Self-test execution status:" grep can never terminate.
+            if smartctl -l selftest "$disk" 2>/dev/null | grep -qE "remaining|aborting"; then
                 # Still running
                 :
             else
@@ -442,21 +445,22 @@ run_full_burnin() {
     echo -e "  ${CYAN}Started:${NC} $(date)"
     echo ""
 
-    # Record baseline
-    sensors 2>/dev/null > "${REPORT_DIR}/burnin-temps-before.log"
-    smartctl -a /dev/nvme0n1 2>/dev/null > "${REPORT_DIR}/burnin-smart-before.log"
-
-    # Run all tests
-    run_cpu_stress
-    [ "$ABORTED" -eq 1 ] && { log "WARN" "Burn-in aborted during CPU test"; pause; return; }
-
-    run_memory_stress
-    [ "$ABORTED" -eq 1 ] && { log "WARN" "Burn-in aborted during memory test"; pause; return; }
-
-    # Pick the boot disk for drive stress
+    # Pick the boot disk for drive stress and the SMART logs
     local boot_disk
     boot_disk=$(lsblk -no PKNAME "$(findmnt -n -o SOURCE /)" 2>/dev/null | head -1)
     [ -z "$boot_disk" ] && boot_disk="nvme0n1"
+
+    # Record baseline
+    sensors 2>/dev/null > "${REPORT_DIR}/burnin-temps-before.log"
+    smartctl -a "/dev/${boot_disk}" 2>/dev/null > "${REPORT_DIR}/burnin-smart-before.log"
+
+    # Run all tests (the chosen durations are passed through — no re-prompt)
+    run_cpu_stress "$cpu_dur"
+    [ "$ABORTED" -eq 1 ] && { log "WARN" "Burn-in aborted during CPU test"; pause; return; }
+
+    run_memory_stress "$mem_dur"
+    [ "$ABORTED" -eq 1 ] && { log "WARN" "Burn-in aborted during memory test"; pause; return; }
+
     # Run drive stress non-interactively
     section "Drive Stress Test: /dev/${boot_disk} (${drive_dur} min)"
     log "WARN" "Running drive stress on /dev/${boot_disk}"
@@ -466,7 +470,7 @@ run_full_burnin() {
 
     # Final checks
     sensors 2>/dev/null > "${REPORT_DIR}/burnin-temps-after.log"
-    smartctl -a /dev/nvme0n1 2>/dev/null > "${REPORT_DIR}/burnin-smart-after.log"
+    smartctl -a "/dev/${boot_disk}" 2>/dev/null > "${REPORT_DIR}/burnin-smart-after.log"
 
     section "BURN-IN COMPLETE"
     echo -e "  ${GREEN}Finished:${NC} $(date)" >> "$SUMMARY_FILE"

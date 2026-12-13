@@ -99,7 +99,9 @@ for mac_dir in "$MOUNT_BASE"/*/; do
     
     # Also grab common user-visible folders at root
     for dir in "Desktop" "Documents" "Downloads" "Pictures" "Movies" "Music"; do
-        find "$mac_dir" -maxdepth 4 -type d -name "$dir" 2>/dev/null | while read -r found_dir; do
+        # Process substitution keeps the while loop in THIS shell — the
+        # pipeline form ran it in a subshell and lost found_data.
+        while IFS= read -r found_dir; do
             rel="${found_dir#$mac_dir}"
             target="${TARGET}/${vol_label}${rel}"
             mkdir -p "$(dirname "$target")"
@@ -107,7 +109,7 @@ for mac_dir in "$MOUNT_BASE"/*/; do
             rsync -ah --progress "$found_dir/" "$target/" 2>/dev/null
             ok "Copied → $target"
             found_data=1
-        done
+        done < <(find "$mac_dir" -maxdepth 4 -type d -name "$dir" 2>/dev/null)
     done
 done
 

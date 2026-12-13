@@ -81,7 +81,8 @@ def defaults(spec):
     for f in spec["field"]:
         d = f.get("default")
         if f["type"] == "bool":
-            out[f["id"]] = bool(d)
+            # A TOML bool is bool; a string is coerced, never truthy by accident ("false" is not True)
+            out[f["id"]] = d if isinstance(d, bool) else str(d).lower() in ("true", "yes", "1", "on")
         elif f["type"] == "choice":
             out[f["id"]] = d if d in [o["value"] if isinstance(o, dict) else o for o in f["options"]] else \
                 (f["options"][0]["value"] if isinstance(f["options"][0], dict) else f["options"][0])

@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import math
 import sys
+from functools import lru_cache
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
@@ -32,6 +33,7 @@ FONT_CANDIDATES = (
 )
 
 
+@lru_cache(maxsize=None)
 def font(size: int) -> ImageFont.FreeTypeFont:
     for path in FONT_CANDIDATES:
         if Path(path).exists():
@@ -46,11 +48,10 @@ def blend(a: tuple[int, int, int], b: tuple[int, int, int], t: float) -> tuple[i
 def gradient_image(size: tuple[int, int], left: tuple[int, int, int], right: tuple[int, int, int]) -> Image.Image:
     w, h = size
     im = Image.new("RGBA", size)
-    px = im.load()
+    d = ImageDraw.Draw(im)
     for x in range(w):
-        colour = blend(left, right, x / max(1, w - 1)) + (255,)
-        for y in range(h):
-            px[x, y] = colour
+        # One vertical line per column instead of w*h per-pixel assignments: same bytes, far fewer calls.
+        d.line((x, 0, x, h - 1), fill=blend(left, right, x / max(1, w - 1)) + (255,))
     return im
 
 

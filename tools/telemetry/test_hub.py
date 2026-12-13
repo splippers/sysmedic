@@ -27,7 +27,11 @@ def req(path, data=None):
 class T(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.state = tempfile.mktemp(suffix=".json")
+        # NamedTemporaryFile (delete=False) avoids the mktemp race: the file is created safely,
+        # by a name the OS hands us, rather than a predictable name we then open
+        f = tempfile.NamedTemporaryFile(suffix=".json", prefix="hub-test-", delete=False)
+        f.close()
+        cls.state = f.name
         cls.p = subprocess.Popen([sys.executable, os.path.join(HERE, "telemetry-hub.py"), "--host", "127.0.0.1", "--port", str(PORT), "--state", cls.state])
         for _ in range(50):
             try:

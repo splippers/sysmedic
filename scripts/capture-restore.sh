@@ -8,6 +8,8 @@ info()  { echo -e "  ${CYAN}$1${NC}"; }
 ok()    { echo -e "  ${GREEN}✅ $1${NC}"; }
 warn()  { echo -e "  ${YELLOW}⚠️  $1${NC}"; }
 fail()  { echo -e "  ${RED}❌ $1${NC}"; }
+# Make a value safe to put inside a JSON string (quotes/backslashes are common in OS version strings).
+json_escape() { printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' -e 's/\t/\\t/g' -e 's/\r/\\r/g'; }
 header(){ echo -e "${BOLD}\n  ╔══════════════════════════════════════════════════════════════╗${NC}"; 
           echo -e "${BOLD}  ║  $1${NC}"; 
           echo -e "${BOLD}  ╚══════════════════════════════════════════════════════════════╝${NC}"; }
@@ -94,7 +96,7 @@ detect_oses() {
 # ──────────────────────────────────────────────
 get_disk_partitions() {
     local disk="$1"
-    lsblk -nlo NAME,TYPE,FSTYPE,SIZE "$disk" 2>/dev/null | grep " part " | awk '{print "/dev/"$1, $3, $4}'
+    lsblk -nlo NAME,TYPE,FSTYPE,SIZE "$disk" 2>/dev/null | awk '$2=="part"{print "/dev/"$1, $3, $4}'
 }
 
 # ──────────────────────────────────────────────
@@ -117,8 +119,11 @@ get_parent_disk() {
         fi
     elif echo "$dev" | grep -q "/mapper/"; then
         # Fallback for LVM: get PV from lvm tools, then strip to disk
-        local pv_dev
-        pv_dev=$(pvs --noheadings -o pv_name 2>/dev/null | head -1 | sed 's/^ *//')
+        local pv_dev vg_name
+        vg_name=$(lvs --noheadings -o vg_name "$dev" 2>/dev/null | awk '{print $1; exit}')
+        pv_dev=$(pvs --noheadings -o pv_name,vg_name 2>/dev/null | awk -v vg="$vg_name" 'vg != "" && $2 == vg {print $1; exit}')
+        # Fall back to the first PV only when the VG can't be resolved (keeps older layouts working).
+        [ -n "$pv_dev" ] || pv_dev=$(pvs --noheadings -o pv_name 2>/dev/null | head -1 | sed 's/^ *//')
         if [ -n "$pv_dev" ]; then
             # PV is usually a partition (e.g., /dev/nvme0n1p3) — strip to get disk
             local pv_base=$(basename "$pv_dev")
@@ -218,7 +223,18 @@ capture_os() {
             read -p "  Press Enter..."
             return
         fi
-        rm -rf "${capture_path:?}"/*
+        # Guard against a catastrophic delete: the path must be absolute and
+        # strictly inside the capture directory. The capture name itself is
+        # sanitized above, so the only failure mode is a bad CAPTURE_DIR.
+        resolved_cap="$(realpath -m "$CAPTURE_DIR" 2>/dev/null)"
+        resolved_path="$(realpath -m "$capture_path" 2>/dev/null)"
+        if [ -z "$resolved_cap" ] || [ -z "$resolved_path" ] || \
+           [ "$resolved_cap" = "/" ] || \
+           [[ "$resolved_path" != "$resolved_cap"/* ]]; then
+            warn "Refusing to delete unsafe capture path: $capture_path"
+            return
+        fi
+        rm -rf "${resolved_path}"/*
     fi
     mkdir -p "$capture_path"
 
@@ -244,7 +260,7 @@ capture_os() {
     fdisk -l "$parent_disk" > "${capture_path}/fdisk_output.txt" 2>/dev/null
 
     # Find all partitions on the same disk
-    mapfile -t partitions < <(lsblk -nlo NAME,TYPE,FSTYPE,SIZE "$parent_disk" 2>/dev/null | grep " part " | awk '{print $1, $3, $4}')
+    mapfile -t partitions < <(lsblk -nlo NAME,TYPE,FSTYPE,SIZE "$parent_disk" 2>/dev/null | awk '$2=="part"{print $1, $3, $4}')
     local part_count=0
 
     for part_entry in "${partitions[@]}"; do
@@ -354,18 +370,21 @@ capture_os() {
         fi
     fi
 
-    # Save metadata
+    # Save metadata (escape values: a quote or backslash in an OS version must not invalidate the JSON)
+    local esc_name esc_ver esc_otype esc_dev esc_disk esc_vg
+    esc_name=$(json_escape "$name"); esc_ver=$(json_escape "$ver"); esc_otype=$(json_escape "$otype")
+    esc_dev=$(json_escape "$dev"); esc_disk=$(json_escape "$parent_disk"); esc_vg=$(json_escape "${lvm_vg:-}")
     cat > "${capture_path}/metadata.json" << JSON
 {
     "capture_date": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
-    "os": "$name",
-    "os_version": "$ver",
-    "os_type": "$otype",
-    "source_device": "$dev",
-    "source_disk": "$parent_disk",
+    "os": "$esc_name",
+    "os_version": "$esc_ver",
+    "os_type": "$esc_otype",
+    "source_device": "$esc_dev",
+    "source_disk": "$esc_disk",
     "partition_count": $part_count,
     "lvm": $( [ -n "$lvm_vg" ] && echo "true" || echo "false" ),
-    "lvm_vg": "${lvm_vg:-}",
+    "lvm_vg": "$esc_vg",
     "lvm_lv_count": $lvm_lv_count,
     "tool": "sysmedic-capture v1.0",
     "compression": "zstd -3",
@@ -575,8 +594,14 @@ restore_capture() {
                         local lv_count=$(grep -o '"lvm_lv_count": [0-9]*' "${selected}/metadata.json" | grep -oP '\d+')
                         if [ "$lv_count" -gt 0 ]; then
                             # Get VG free space and distribute
-                            local vg_free=$(vgs --noheadings -o vg_free --units b "$lvm_vg" 2>/dev/null | sed 's/ *//g')
-                            local each_size=$(( $(echo "$vg_free" | sed 's/B//') / lv_count ))
+                            local vg_free vg_free_bytes
+                            vg_free=$(vgs --noheadings -o vg_free --units b "$lvm_vg" 2>/dev/null | sed 's/ *//g')
+                            vg_free_bytes=$(echo "$vg_free" | sed 's/B//')
+                            if ! [[ "$vg_free_bytes" =~ ^[0-9]+$ ]] || [ "$vg_free_bytes" -le 0 ]; then
+                                echo "  → free space in '$lvm_vg' is unknown; sizing each LV at 1 GiB"
+                                vg_free_bytes=$(( lv_count * 1024 * 1024 * 1024 ))
+                            fi
+                            local each_size=$(( vg_free_bytes / lv_count ))
                             # Create LVs from the capture file names
                             for lv_img in "$selected"/lvm_*.img.zst; do
                                 [ -f "$lv_img" ] || continue

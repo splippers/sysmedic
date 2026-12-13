@@ -79,7 +79,7 @@ Step by step: **[docs/FIELD-GUIDE.md](docs/FIELD-GUIDE.md)**. On the drive itsel
 ```
 build/                      the build kit: the source of truth for both editions
   sysmedic-deploy           install onto the caddy, or build and write the stick
-  build-iso.sh, make-stick.sh, vm.py
+  build-iso.sh, make-stick.sh, vm.py  (plus sysmedic-deploy, bootstrap.sh, fetch-opencode-plugin.py, ensure-age.sh, xchg_layout.py)
   staging/shared/           files installed identically on both editions (root-relative paths)
   staging/editions/         per-edition files (caddy: stick-session collector)
   staging/agent/            AI instructions: core + per-edition toolkit section

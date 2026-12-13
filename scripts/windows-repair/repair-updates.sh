@@ -247,9 +247,12 @@ case "$action" in
         if [ -f "$DEST" ]; then
             echo -e "  ${BOLD}Registering WU DLLs for next boot...${NC}"
             echo ""
+            # Index the DLL tree once: one find for the whole list, not one full scan per DLL.
+            declare -A DLL_INDEX=()
+            while IFS= read -r dll_file; do DLL_INDEX["${dll_file##*/}"]="$dll_file"; done < <(find "$WIN_DIR" -type f -name '*.dll' 2>/dev/null)
             for dll in "${WU_DLLS[@]}"; do
                 # Check if DLL exists
-                dll_path=$(find "$WIN_DIR" -name "$dll" 2>/dev/null | head -1)
+                dll_path=${DLL_INDEX[$dll]:-}
                 if [ -n "$dll_path" ]; then
                     echo "  ✓ $dll"
                 else

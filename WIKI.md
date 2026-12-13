@@ -372,6 +372,8 @@ Tested compression ratios on samples to find the smallest achievable size:
 
 ## Session 2026-06-16 (Part 2) — v2.1: Context-Aware Preflight & CraicKen Mesh
 
+> **Note (2026-12-13):** the CraicKen mesh this section describes has been shut down; the sync script it mentions no longer exists. Everything below is a historical record and is kept for context. The live, current state is in `docs/` and `build/staging/`.
+
 ### Goal
 - Make SysMedic hardware-aware on every boot (preflight detection)
 - Wire SysMedic into the CraicKen fleet mesh for knowledge sharing
@@ -401,7 +403,7 @@ Tested compression ratios on samples to find the smallest achievable size:
   - `GET /api/v1/wiki/list` — list all wiki articles
   - `GET /api/v1/net/agents` — list online fleet agents
 - Health check: `{"status":"ok","version":"5.0","total":11424,"craic":11078,"ken":346,"net":{"agents_online":19}}`
-- Bearer token: `111JbCV3_BSzwygG0XJ-6kFWDz8v-LHx0rwb8zGv7H8`
+- Bearer token: **REDACTED** (the CraicKen mesh has been shut down; the token was removed from this file. If you ever run that service again, issue the token fresh and keep it out of the repo — it is in git history, so treat it as compromised and rotate it)
 - Written a `sysmedic` article to the CraicKen wiki
 
 #### 2. Preflight Script (`scripts/preflight.sh`)

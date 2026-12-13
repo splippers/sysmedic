@@ -53,7 +53,8 @@ for part in $(lsblk -dn -o NAME,TYPE | awk '$2=="part"{print "/dev/"$1}'); do
                     boot_size=$(du -sh "$tmpmnt/boot" 2>/dev/null | awk '{print $1}' || echo "N/A")
                     echo -e "           /boot size: $boot_size"
                     # Check fstab
-                    echo -e "           fstab entries: $(grep -c '^[^#]' "$tmpmnt/etc/fstab" 2>/dev/null || echo 0)"
+                    fstab_entries=$(grep -c '^[^#]' "$tmpmnt/etc/fstab" 2>/dev/null) || fstab_entries=0
+                    echo -e "           fstab entries: ${fstab_entries:-0}"
                 fi
                 # Check for Windows
                 if [ -d "$tmpmnt/Windows" ]; then

@@ -38,8 +38,11 @@ info "Collecting hardware data..."
 # ──────────────────────────────────────────────
 # Build JSON via Python (handles escaping properly)
 # ──────────────────────────────────────────────
-python3 << PYEOF 2>/dev/null
+CONTEXT_FILE="$CONTEXT_FILE" SYS_TIMESTAMP="$TIMESTAMP" python3 << PYEOF 2>/dev/null
 import json, subprocess, os, re
+
+TIMESTAMP = os.environ.get("SYS_TIMESTAMP", "")
+CONTEXT_FILE = os.environ.get("CONTEXT_FILE", "/tmp/sysmedic-context.json")
 
 def read_cmd(cmd):
     try:
@@ -55,7 +58,7 @@ def read_lines(cmd):
         return []
 
 context = {
-    "timestamp": "$TIMESTAMP",
+    "timestamp": TIMESTAMP,
     "hostname": read_cmd("hostname 2>/dev/null") or "sysmedic",
     "kernel": read_cmd("uname -a 2>/dev/null"),
 }
@@ -100,10 +103,15 @@ context["memory"] = {
 disks = []
 disk_lines = read_lines("lsblk -d -o NAME,SIZE,MODEL,ROTA 2>/dev/null | grep -v loop")
 for line in disk_lines[1:]:  # skip header
-    parts = line.split(None, 3)
-    if len(parts) < 4:
+    parts = line.split(None, 2)
+    if len(parts) < 3:
         continue
-    name, size, model, rota = parts
+    name, size, rest = parts
+    tail = rest.rsplit(None, 1)
+    if len(tail) == 2 and tail[1].isdigit():
+        model, rota = tail
+    else:
+        model, rota = rest, "0"
     dtype = "HDD" if rota == "1" else "SSD"
     smart = "unknown"
     smart_out = read_cmd(f"smartctl -H /dev/{name} 2>/dev/null | grep -E 'SMART overall-health|PASSED|FAILED'")
@@ -185,28 +193,31 @@ for line in read_lines("lsblk -nr -o NAME,FSTYPE 2>/dev/null | grep -E 'ext4|ntf
     mp = "/tmp/sysmedic-preflight/mount_test"
     os.makedirs(mp, exist_ok=True)
     try:
-        rc = subprocess.call(f"mount {dev} {mp} 2>/dev/null", shell=True, timeout=5)
+        # Read-only mount — never write to a customer partition
+        rc = subprocess.call(["mount", "-o", "ro", dev, mp], timeout=5)
         if rc == 0:
-            os_type = None
-            os_name = None
-            if os.path.isfile(f"{mp}/etc/os-release"):
-                os_type = "linux"
-                with open(f"{mp}/etc/os-release") as f:
-                    for ln in f:
-                        if ln.startswith("PRETTY_NAME="):
-                            os_name = ln.split("=", 1)[1].strip().strip('"')
-                            break
-                if not os_name:
-                    os_name = f"Linux ({fstype})"
-            elif os.path.isdir(f"{mp}/Windows/System32"):
-                os_type = "windows"
-                os_name = "Windows"
-            elif os.path.isdir(f"{mp}/System/Library/CoreServices"):
-                os_type = "macos"
-                os_name = "macOS"
-            if os_type:
-                oses.append({"device": dev, "type": os_type, "name": os_name or fstype})
-            subprocess.call(f"umount {mp} 2>/dev/null", shell=True)
+            try:
+                os_type = None
+                os_name = None
+                if os.path.isfile(f"{mp}/etc/os-release"):
+                    os_type = "linux"
+                    with open(f"{mp}/etc/os-release") as f:
+                        for ln in f:
+                            if ln.startswith("PRETTY_NAME="):
+                                os_name = ln.split("=", 1)[1].strip().strip('"')
+                                break
+                    if not os_name:
+                        os_name = f"Linux ({fstype})"
+                elif os.path.isdir(f"{mp}/Windows/System32"):
+                    os_type = "windows"
+                    os_name = "Windows"
+                elif os.path.isdir(f"{mp}/System/Library/CoreServices"):
+                    os_type = "macos"
+                    os_name = "macOS"
+                if os_type:
+                    oses.append({"device": dev, "type": os_type, "name": os_name or fstype})
+            finally:
+                subprocess.call(["umount", mp])
     except:
         pass
 context["detected_oses"] = oses
@@ -227,7 +238,7 @@ context["git_sync"] = git_status
 context["sysmedic_version"] = "2.1"
 
 # Write context file
-with open("$CONTEXT_FILE", "w") as f:
+with open(CONTEXT_FILE, "w") as f:
     json.dump(context, f, indent=2, default=str)
 
 # Print summary
@@ -248,7 +259,7 @@ print(f'  Git:     {context.get("git_sync")}')
 PYEOF
 
 # Check result
-if [ -f "$CONTEXT_FILE" ] && python3 -c "import json; json.load(open('$CONTEXT_FILE'))" 2>/dev/null; then
+if [ -f "$CONTEXT_FILE" ] && python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "$CONTEXT_FILE" 2>/dev/null; then
     ok "Context snapshot written to $CONTEXT_FILE"
     echo ""
     ok "Preflight complete. AI will boot with full hardware context."

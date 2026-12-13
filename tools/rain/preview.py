@@ -28,4 +28,5 @@ def main():
     img.save(out)
 
 
-main()
+if __name__ == "__main__":
+    main()

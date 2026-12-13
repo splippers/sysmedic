@@ -53,7 +53,7 @@ collect_logs() {
     # System logs from the live session
     for log in /var/log/syslog /var/log/kern.log /var/log/boot.log /var/log/dmesg; do
         if [ -f "$log" ]; then
-            cp "$log" "$log_dir/" 2>/dev/null && ok "  $(basename $log) saved"
+            cp "$log" "$log_dir/" 2>/dev/null && ok "  $(basename "$log") saved"
         fi
     done
 
@@ -62,7 +62,7 @@ collect_logs() {
 
     # Repair script logs (if any were created in /tmp)
     for log in /tmp/sysmedic-*.log; do
-        [ -f "$log" ] && cp "$log" "$log_dir/" && ok "  $(basename $log) saved"
+        [ -f "$log" ] && cp "$log" "$log_dir/" && ok "  $(basename "$log") saved"
     done
 
     # Journalctl for the current boot (if systemd)
@@ -79,7 +79,7 @@ collect_custom_scripts() {
 
     # Any custom scripts the user created in /opt/sysmedic/custom/
     local source_custom="/opt/sysmedic/custom"
-    if [ -d "$source_custom" ] && [ "$(ls -A "$source_custom" 2>/dev/null)" ]; then
+    if [ -d "$source_custom" ] && [ -n "$(find "$source_custom" -maxdepth 1 -print -quit 2>/dev/null)" ]; then
         cp -a "$source_custom/"* "$custom_dir/" 2>/dev/null
         local count
         count=$(ls -A "$custom_dir" 2>/dev/null | wc -l)

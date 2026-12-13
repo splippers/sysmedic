@@ -259,13 +259,17 @@ def collect_raid():
 
 def collect_block_devices():
     disks, err = list_disks()
-    # Straight after boot an NVMe drive can still be coming up: give it a few seconds before reporting none
+    # Straight after boot an NVMe drive can still be coming up: give it a few seconds before reporting none.
+    # Cap the total wait instead of looping blindly: 6 x (settle + sleep) used to be ~42 s for an absent disk.
+    deadline = time.time() + 12
     for _ in range(6):
         if disks is None or disks:
             break
-        run(["udevadm", "settle", "--timeout=5"])
-        time.sleep(2)
+        run(["udevadm", "settle", "--timeout=2"])
+        time.sleep(1)
         disks, err = list_disks()
+        if time.time() >= deadline:
+            break
     if disks is None:
         find("critical", "disks", "Could not list disks", err)
         return []
@@ -282,11 +286,14 @@ def collect_block_devices():
 
 
 def smart(dev):
-    rc, out, _ = run(["smartctl", "-j", "-a", dev["path"]], timeout=60)
+    # 30 s per disk, not 60: a slow/failing drive answered with a 60 s wait before; every disk
+    # waits in turn, so 60 s a disk x N disks was the feel-bad part of the scan. A timeout is
+    # reported as its own finding instead of masquerading as "no SMART".
+    rc, out, _ = run(["smartctl", "-j", "-a", dev["path"]], timeout=30)
     try:
         data = json.loads(out)
     except json.JSONDecodeError:
-        return {"available": False}
+        return {"available": False, "note": "smartctl returned nothing (a slow or failing drive)" if rc == 124 else "smartctl could not parse the drive's answer"}
     h = {"available": "smart_status" in data,
          "passed": data.get("smart_status", {}).get("passed"),
          "temperature_c": data.get("temperature", {}).get("current"),
@@ -309,8 +316,9 @@ def smart(dev):
 def assess_health(dev, h):
     name = f"{dev['path']} ({(dev.get('model') or 'unknown model').strip()}, {human(dev['size'])})"
     if not h.get("available"):
+        note = h.get("note", "")
         find("info", "health", f"{name}: SMART health not available",
-             "Common for USB enclosures and virtual disks.")
+             note or "Common for USB enclosures and virtual disks.")
         return
     image_first = f"Image the disk before any repair: ddrescue {dev['path']} <external-drive>/disk.img <external-drive>/disk.map"
     if h.get("passed") is False:

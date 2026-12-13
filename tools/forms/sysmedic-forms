@@ -165,23 +165,28 @@ def open_window(spec):
         bad = formslib.problems(spec, v)
         if bad:
             return warn("Not yet:\n\n" + "\n".join(bad))
-        target = next((d for d in disk_list if d["path"] == v.get(next((f["id"] for f in spec["field"] if f["type"] == "disk"), ""))), None)
-        if writes and target:
-            if target["boot"]:
-                return warn("That is the drive SysMedic is running from. It can't be used for this.")
-            if target["ro"]:
-                return warn(f"{target['path']} is write-protected. The engineer unlocks it first (Alt+F2, then: sysmedic-unlock {target['path']}).")
-        if spec["risk"] == "destroy" and target:
-            d = Gtk.MessageDialog(transient_for=win, message_type=Gtk.MessageType.WARNING, buttons=Gtk.ButtonsType.OK_CANCEL,
-                                  text=f"Erase {target['label']}?")
-            d.format_secondary_text(f"Everything on it will be destroyed and cannot be got back.\nType its name ({target['path'].split('/')[-1]}) to go ahead:")
-            e = Gtk.Entry()
-            d.get_content_area().pack_end(e, False, False, 6)
-            d.show_all()
-            ok = d.run() == Gtk.ResponseType.OK and e.get_text().strip() == target["path"].split("/")[-1]
-            d.destroy()
-            if not ok:
-                return None
+        # Every disk field, not just the first one: a spec with two disks is checked twice
+        disk_fields = [f for f in spec["field"] if f["type"] == "disk"]
+        targets = [(f, next((d for d in disk_list if d["path"] == v.get(f["id"])), None)) for f in disk_fields]
+        targets = [(f, d) for f, d in targets if d]
+        if writes:
+            for f, d in targets:
+                if d["boot"]:
+                    return warn(f"{d['path']} is the drive SysMedic is running from. It can't be used for this.")
+                if d["ro"]:
+                    return warn(f"{d['path']} is write-protected. The engineer unlocks it first (Alt+F2, then: sysmedic-unlock {d['path']}).")
+        if spec["risk"] == "destroy":
+            for f, d in targets:
+                dd = Gtk.MessageDialog(transient_for=win, message_type=Gtk.MessageType.WARNING, buttons=Gtk.ButtonsType.OK_CANCEL,
+                                       text=f"Erase {d['label']}?")
+                dd.format_secondary_text(f"Everything on it will be destroyed and cannot be got back.\nType its name ({d['path'].split('/')[-1]}) to go ahead:")
+                e = Gtk.Entry()
+                dd.get_content_area().pack_end(e, False, False, 6)
+                dd.show_all()
+                ok = dd.run() == Gtk.ResponseType.OK and e.get_text().strip() == d["path"].split("/")[-1]
+                dd.destroy()
+                if not ok:
+                    return None
         cmd = formslib.build_command(spec, v)
         state["values"] = v
         state["cmd"] = formslib.shown(cmd)

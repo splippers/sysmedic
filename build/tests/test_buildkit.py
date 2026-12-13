@@ -40,6 +40,14 @@ class Kit(unittest.TestCase):
                 self.assertTrue(meta["resolved"].startswith("https://registry.npmjs.org/"), key)
         self.assertIn("fetch-opencode-plugin.py", boot)
 
+    def test_binaries_are_downloaded_against_pinned_checksums(self):
+        boot = (B / "bootstrap.sh").read_text()
+        for var, url_fragment in (("OPENCODE_SHA256", "opencode-linux-x64.tar.gz"),
+                                  ("OLLAMA_SHA256", "ollama-linux-amd64.tar.zst")):
+            self.assertRegex(boot, rf"(?m)^{var}=[0-9a-f]{{64}}$", f"{var} must be a pinned sha256")
+            line = next(l for l in boot.splitlines() if url_fragment in l and "download_verified" in l)
+            self.assertIn(f'"${var}"', line, f"{url_fragment} must pass {var} to download_verified")
+
     def test_files_the_builds_need_are_tracked(self):
         tracked = set(subprocess.run(["git", "ls-files"], cwd=REPO, capture_output=True, text=True).stdout.split())
         for f in ("build/lite/purge-packages.txt", "build/lite/purge-firmware.txt", "build/opencode-plugin/package.json",

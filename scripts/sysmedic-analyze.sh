@@ -96,7 +96,7 @@ if [ ! -f "$CONTEXT_FILE" ]; then
 fi
 
 if [ -f "$CONTEXT_FILE" ]; then
-    if python3 -c "import json; json.load(open('$CONTEXT_FILE'))" 2>/dev/null; then
+    if python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "$CONTEXT_FILE" 2>/dev/null; then
         log_finding "OK" "SYSTEM" "Loaded preflight context from ${CONTEXT_FILE}"
     else
         warn "Corrupt context JSON — removing"
@@ -374,14 +374,14 @@ for part in $(lsblk -nr -o NAME,FSTYPE 2>/dev/null | grep -E 'ext4|ntfs|xfs|btrf
 
             # Check for dpkg failures
             if [ -f "${mountpoint}/var/log/dpkg.log" ]; then
-                dpkg_errors=$(grep -c "error\|fail" "${mountpoint}/var/log/dpkg.log" 2>/dev/null || echo 0)
+                dpkg_errors=$(grep -c "error\|fail" "${mountpoint}/var/log/dpkg.log" 2>/dev/null) || dpkg_errors=0
                 [ "$dpkg_errors" -gt 0 ] && log_finding "WARN" "OS" "${dev}: ${dpkg_errors} dpkg error(s) found"
             fi
 
             # Check for kernel panics in logs
             for logf in "${mountpoint}/var/log/kern.log" "${mountpoint}/var/log/syslog"; do
                 [ -f "$logf" ] || continue
-                panic_count=$(grep -c "panic\|Oops\|kernel BUG" "$logf" 2>/dev/null || echo 0)
+                panic_count=$(grep -c "panic\|Oops\|kernel BUG" "$logf" 2>/dev/null) || panic_count=0
                 [ "$panic_count" -gt 0 ] && log_finding "FAIL" "OS" "${dev}: ${panic_count} kernel panic(s) in ${logf}"
             done
 
@@ -403,7 +403,7 @@ for part in $(lsblk -nr -o NAME,FSTYPE 2>/dev/null | grep -E 'ext4|ntfs|xfs|btrf
 
             # Check for pending updates (via Windows\Update.log)
             if [ -f "${mountpoint}/Windows/WindowsUpdate.log" ]; then
-                update_errors=$(grep -c "failed\|error\|0x8" "${mountpoint}/Windows/WindowsUpdate.log" 2>/dev/null || echo 0)
+                update_errors=$(grep -c "failed\|error\|0x8" "${mountpoint}/Windows/WindowsUpdate.log" 2>/dev/null) || update_errors=0
                 [ "$update_errors" -gt 0 ] && log_finding "WARN" "OS" "${dev}: ${update_errors} Windows Update error(s)"
             fi
         fi
@@ -417,7 +417,7 @@ done
 # 7) Bootloader integrity check
 # ──────────────────────────────────────────────
 section "7. BOOTLOADER INTEGRITY"
-for disk in nvme0n1 sda sdb sdc; do
+for disk in $(lsblk -dno NAME 2>/dev/null | grep -E '^(sd|nvme|mmcblk)'); do
     [ -b "/dev/${disk}" ] || continue
     efi_part=""
     # Find EFI partition
@@ -642,7 +642,7 @@ with open(analysis_json, "w") as f:
 print("  [OK] AI-ready analysis JSON written to " + analysis_json)
 PYEOF
 
-if [ -f "$ANALYSIS_JSON" ] && python3 -c "import json; json.load(open('$ANALYSIS_JSON'))" 2>/dev/null; then
+if [ -f "$ANALYSIS_JSON" ] && python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "$ANALYSIS_JSON" 2>/dev/null; then
     json_size=$(stat -c%s "$ANALYSIS_JSON" 2>/dev/null)
     json_human=$(numfmt --to=iec $json_size 2>/dev/null || echo "${json_size}B")
     log_finding "PASS" "AI" "Analysis JSON generated (${json_human})"

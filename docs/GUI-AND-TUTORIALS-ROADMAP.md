@@ -11,7 +11,7 @@ Status: **proposal for decision** (2026-11-11). Nothing here is built except wha
 | **Consoles** (tty1 assistant, tty2 engineer) | Guided boot (vault, Wi-Fi, scan, consent), the AI assistant, the rescue menu (about 20 keys: digits and letters), every tool as a command | Everything: stick, Lite, caddy, no graphics needed | You must know what to ask or which key; no explanation of *why* a step matters |
 | **Phone dashboard** (token and QR, port 8080) | Scan, tests, BitLocker unlock, notes, job report; the Control Centre | Any browser on the hotspot or LAN | Read-mostly by design (repairs from the phone are *Not planned*) |
 | **Control Centre window and desktop** (menu G: labwc, waybar, fuzzel, Thunar, GNOME Disks, Mousepad) | The dashboard in a plain window plus a few apps | **Caddy only**; needs 4 GB RAM and a graphics device; labelled prototype | No desktop on the stick; no folders of tools yet |
-| **SysMedic Forms** (`tools/forms/`) | Spec-driven GTK windows, desktop-folder builder, 35 app launchers, 5 starter specs | Not installed on any drive (kept out of `build/staging`) | Headless-checked only; never run on a booted SysMedic |
+| **SysMedic Forms** (`tools/forms/`) | Spec-driven GTK windows, desktop-folder builder, 35 app launchers, 6 starter specs | Not installed on any drive (kept out of `build/staging`) | Headless-checked only; never run on a booted SysMedic |
 | **Help** | `sysmedic-help`: pick a Markdown guide, read it in `less` | Everywhere | No search, no pictures, no link from a finding to its guide |
 | **Tutorials** | None. The field guide and docs are reference text | | The first-run guidance that exists (vault set-up, Wi-Fi first screen) is the part people like |
 
