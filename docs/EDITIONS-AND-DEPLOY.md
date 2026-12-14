@@ -64,7 +64,7 @@ A caddy can update itself without the build PC: **menu U**, or `sysmedic-update 
 
 **What an update covers.** Everything `sysmedic-deploy --caddy` installs from `staging/` (scripts, tests, AI instructions and permissions, packages, docs, boot settings), run on the caddy itself as `sysmedic-deploy --self`. The OpenCode program, Ollama and the AI models are not in updates: the build PC's deploy updates those. The stick can't update itself (its system is a read-only image): update it from the build PC.
 
-**Publishing a release (build PC):** commit, then `build/sysmedic-deploy --release --publish`. Without `--publish` it only builds and signs into `build/release/`.
+**Publishing a release (build PC):** commit, then `build/sysmedic-deploy --release --publish`. Without `--publish` it only builds and signs into `build/release/`. The full gate — tests, QEMU boot, real hardware, signing and rollback — is [RELEASING](RELEASING.md).
 
 ## The build directory
 

@@ -67,7 +67,10 @@ Step by step: **[docs/FIELD-GUIDE.md](docs/FIELD-GUIDE.md)**. On the drive itsel
 | [STICK-LITE](docs/STICK-LITE.md) | **Stick Lite**: a cloud-AI-only edition for 4 GB sticks (about 1 GB image) |
 | [EXCHANGE](docs/EXCHANGE.md) | The Windows-readable exchange partition, the evidence collector, encrypted portable snapshots |
 | [BUILDING](docs/BUILDING.md) | **Build a stick, Stick Lite or caddy from scratch** (Ubuntu ISO → SysMedic), test in QEMU |
+| [RELEASING](docs/RELEASING.md) | The release gates: tests, boot checks, real hardware, signing, publishing, rollback |
+| [HARDWARE-MATRIX](docs/HARDWARE-MATRIX.md) | What has actually been tested, on which firmware and storage, and what failed |
 | [EDITIONS-AND-DEPLOY](docs/EDITIONS-AND-DEPLOY.md) | Caddy vs stick, the build kit, `sysmedic-deploy`, versions, testing |
+| [SECURITY](SECURITY.md) | Reporting a vulnerability, supported versions and the secret-handling policy |
 | [GUI-AND-TUTORIALS-ROADMAP](docs/GUI-AND-TUTORIALS-ROADMAP.md) | **Proposal:** an easier SysMedic with a full GUI and tutorials throughout (phases, decisions, risks) |
 | [IMPROVING-SYSMEDIC](docs/IMPROVING-SYSMEDIC.md) | Transcripts, `claude-review.md`, feedback, collecting sessions |
 | [CHANGELOG](docs/CHANGELOG.md) · [ROADMAP](ROADMAP.md) | History and what's next |
@@ -79,7 +82,7 @@ Step by step: **[docs/FIELD-GUIDE.md](docs/FIELD-GUIDE.md)**. On the drive itsel
 ```
 build/                      the build kit: the source of truth for both editions
   sysmedic-deploy           install onto the caddy, or build and write the stick
-  build-iso.sh, make-stick.sh, vm.py  (plus sysmedic-deploy, bootstrap.sh, fetch-opencode-plugin.py, ensure-age.sh, xchg_layout.py)
+  build-iso.sh, make-stick.sh, vm.py, qemu-smoke.py  (plus sysmedic-deploy, bootstrap.sh, fetch-opencode-plugin.py, ensure-age.sh, xchg_layout.py)
   staging/shared/           files installed identically on both editions (root-relative paths)
   staging/editions/         per-edition files (caddy: stick-session collector)
   staging/agent/            AI instructions: core + per-edition toolkit section
@@ -94,7 +97,7 @@ menu.sh, scripts/, ...      the caddy's advanced toolkit (option 15): stress/bur
 
 ## Status and known limits
 
-- Tested extensively in QEMU, including Secure Boot, BIOS, simulated faults and real BitLocker/registry/event-log fixtures. **Early real-hardware testing so far** (Dell Latitude 3410, Dell Pro 13 Plus).
+- Tested extensively in QEMU, including Secure Boot, BIOS, simulated faults and real BitLocker/registry/event-log fixtures. **Early real-hardware testing so far** (Dell Latitude 3410, Dell Pro 13 Plus). CI runs the build, forms and telemetry tests plus a secret scan; the release gates and the honest hardware evidence are in [RELEASING](docs/RELEASING.md) and [HARDWARE-MATRIX](docs/HARDWARE-MATRIX.md).
 - The offline 3B model makes factual slips. Tool output is always on screen; trust it over the summary. The cloud model and the 7B model are better.
 - APFS is read-only (the read-write driver doesn't build on kernel 7.0). WPS isn't supported (use `nmtui`). Building a BCD from Linux isn't attempted (use WinRE).
 - Customer data (sessions, backups, transcripts) is kept in an encrypted vault (`sysmedic-vault`) once you set it up; until then a visit is held in memory only. Snapshot encryption for the Windows exchange partition is a separate mechanism (age), see [docs/EXCHANGE.md](docs/EXCHANGE.md).
@@ -102,4 +105,4 @@ menu.sh, scripts/, ...      the caddy's advanced toolkit (option 15): stress/bur
 
 ## License
 
-MIT. Use freely, fork wildly, save machines.
+MIT. Use freely, fork wildly, save machines. See [LICENSE](LICENSE).

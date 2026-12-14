@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Tests and secret scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install test tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            python3-pil gdisk fdisk exfatprogs age tesseract-ocr
+
+      - name: Shell syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          git ls-files -z | while IFS= read -r -d '' f; do
+            [ -f "$f" ] || continue          # tracked symlinks may point at installed paths
+            first=
+            IFS= read -r first < "$f" || true
+            case "$first" in
+              "#!/bin/bash"*|"#!/usr/bin/env bash"*|"#!/bin/sh"*|"#!/usr/bin/env sh"*)
+                bash -n "$f" || { echo "syntax error: $f"; exit 1; } ;;
+            esac
+          done
+
+      - name: Python syntax
+        run: python3 -m compileall -q build tools auth
+
+      - name: No credentials in tracked files
+        run: python3 build/tests/test_secrets.py
+
+      - name: Build tests
+        run: python3 -m unittest discover -s build/tests -p 'test_*.py'
+
+      - name: Forms tests
+        working-directory: tools/forms
+        run: python3 test_formslib.py
+
+      - name: Telemetry tests
+        working-directory: tools/telemetry
+        run: python3 test_hub.py

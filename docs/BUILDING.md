@@ -14,11 +14,13 @@ How to make any of the three SysMedic builds (**stick**, **Stick Lite** and **ca
 An Ubuntu 24.04 (or newer) PC with **80 GB free** (the kit grows to about 40 GB), internet and `sudo`. Nothing else is needed: the base image is the stock Ubuntu ISO, which `fetch` downloads and verifies.
 
 ```bash
-sudo apt install git curl zstd python3 squashfs-tools xorriso grub-pc-bin gdisk parted \
-                 fdisk fdisk dosfstools e2fsprogs exfatprogs rsync util-linux qemu-system-x86 ovmf
+sudo apt install git curl zstd python3 python3-pil squashfs-tools xorriso grub-pc-bin gdisk parted \
+                 fdisk dosfstools e2fsprogs exfatprogs rsync util-linux qemu-system-x86 ovmf tesseract-ocr
 ```
 
-`grub-pc-bin` provides the hybrid MBR the stick boots from on BIOS PCs; `qemu-system-x86` and `ovmf` are for testing before you write a drive. Nothing else is installed on the PC: Ollama, OpenCode and the models are downloaded into the kit.
+`grub-pc-bin` provides the hybrid MBR the stick boots from on BIOS PCs; `qemu-system-x86`, `ovmf` and
+`tesseract-ocr` are for testing before you write a drive (`python3-pil` is used by the QEMU helpers). Nothing else is
+installed on the PC: Ollama, OpenCode and the models are downloaded into the kit.
 
 ## 2. Get the repo and make a kit
 
@@ -61,7 +63,18 @@ Then `sysmedic-deploy --stick-image` adds everything SysMedic (scripts, AI instr
 
 A stick image has five partitions: the ISO, an EFI partition and a small gap (all hidden from Windows), `FOG_AMB_PERSIST` (ext4) and the last 512 MiB (256 MiB on Lite) as the exFAT `SM_EXCHANGE` partition ([EXCHANGE](EXCHANGE.md)). The collector's encryption helper `age.exe` is fetched for you on a fresh clone (`build/ensure-age.sh`, pinned and checksummed; needs network the first time, and the build stops if it cannot be had, unless `ALLOW_NO_AGE=1`). `mkfs.exfat` (package `exfatprogs`) is needed on the build PC.
 
-**Test before writing** (UEFI with Secure Boot):
+**Test before writing** (UEFI with Secure Boot, and BIOS):
+```bash
+python3 qemu-smoke.py --image stick-test.img            # UEFI Secure Boot
+python3 qemu-smoke.py --image stick-test.img --bios     # legacy BIOS
+```
+The script boots the image through a temporary overlay (the file is never written), captures the screen, OCRs it and
+passes when the SysMedic live system appears. Screenshots stay in a temporary folder unless `--out` is given. It needs
+`qemu-system-x86`, `ovmf`, `tesseract-ocr` and `python3-pil`; KVM needs permission on `/dev/kvm` (add yourself to the
+`kvm` group, or run it with `sudo`; without KVM it falls back to slow TCG). `--device /dev/sdX` boots a physical stick
+through the same snapshot overlay.
+
+For manual inspection, the underlying QEMU command is still useful:
 ```bash
 cp /usr/share/OVMF/OVMF_VARS_4M.ms.fd vars.fd
 qemu-system-x86_64 -enable-kvm -cpu host -m 8G -smp 4 -machine q35,smm=on \
@@ -71,7 +84,10 @@ qemu-system-x86_64 -enable-kvm -cpu host -m 8G -smp 4 -machine q35,smm=on \
   -device qemu-xhci -drive if=none,id=usb,format=raw,file=stick-test.img,snapshot=on \
   -device usb-storage,drive=usb,bootindex=0
 ```
-Between GRUB and the SysMedic screen there should be no error text (earlier builds printed `can't open /dev/sr0`, `GPT PMBR size mismatch`, `apt-cdrom` errors: see the changelog). You should see the network screen, then the banner with the version and "Secure Boot on", the scan, and the assistant prompt. `-cpu host` matters: OpenCode needs AVX. `-enable-kvm` needs permission on `/dev/kvm`: either add yourself to the `kvm` group (`sudo adduser $USER kvm`, then log in again) or run `qemu-system-x86_64` with `sudo`.
+Between GRUB and the SysMedic screen there should be no error text (earlier builds printed `can't open /dev/sr0`,
+`GPT PMBR size mismatch`, `apt-cdrom` errors: see the changelog). You should see the network screen, then the banner
+with the version and "Secure Boot on", the scan, and the assistant prompt. `-cpu host` matters: OpenCode needs AVX.
+`-enable-kvm` needs permission on `/dev/kvm`.
 
 **Write it:**
 ```bash

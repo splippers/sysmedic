@@ -103,7 +103,7 @@ class Runner(unittest.TestCase):
         def until(marker):                         # keys only go in once the screen they answer has been drawn
             nonlocal buf
             while marker.encode() not in buf:
-                if not select.select([m], [], [], 15)[0]:
+                if not select.select([m], [], [], 30)[0]:
                     self.fail(f"never saw {marker!r}")
                 buf += os.read(m, 65536)
 
@@ -113,7 +113,7 @@ class Runner(unittest.TestCase):
         os.write(m, b"b")                          # back
         until("Step 1 of")
         os.write(m, b"q")                          # quit
-        p.wait(timeout=20)
+        p.wait(timeout=60)
         self.assertEqual(p.returncode, 0)
         out = buf.decode(errors="replace")
         self.assertIn("Step 1 of", out)

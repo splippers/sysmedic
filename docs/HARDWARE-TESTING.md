@@ -1,5 +1,8 @@
 # Testing (`sysmedic-tests`, menu 2, OpenCode slash commands, phone dashboard)
 
+Results belong in the [hardware test matrix](HARDWARE-MATRIX.md): a pass without a date, version and machine is an
+anecdote, not evidence.
+
 ## Every test, three ways to run it
 
 `sysmedic-tests` is one catalogue of SysMedic's hardware **and** software tests. Each runs in the background, its output is kept in the session (`tests/`), and it ends up in the job report. All are read-only for the customer's disks.

@@ -21,7 +21,7 @@ class Kit(unittest.TestCase):
         d = tempfile.mkdtemp()
         r = subprocess.run([B / "bootstrap.sh", "kit", d], capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stderr)
-        for name in ("staging", "lite", "sysmedic-deploy", "build-iso.sh", "make-stick.sh", "vm.py", "bootstrap.sh"):
+        for name in ("staging", "lite", "sysmedic-deploy", "build-iso.sh", "make-stick.sh", "vm.py", "qemu-smoke.py", "bootstrap.sh"):
             self.assertTrue((Path(d) / name).exists(), f"kit lacks {name}")
         deploy = (B / "sysmedic-deploy").read_text()
         for used in set(re.findall(r'\$KIT/([A-Za-z0-9_.-]+)/', deploy)):
@@ -47,6 +47,9 @@ class Kit(unittest.TestCase):
             self.assertRegex(boot, rf"(?m)^{var}=[0-9a-f]{{64}}$", f"{var} must be a pinned sha256")
             line = next(l for l in boot.splitlines() if url_fragment in l and "download_verified" in l)
             self.assertIn(f'"${var}"', line, f"{url_fragment} must pass {var} to download_verified")
+
+    def test_qemu_smoke_is_executable(self):
+        self.assertTrue(os.access(B / "qemu-smoke.py", os.X_OK), "qemu-smoke.py must stay executable")
 
     def test_files_the_builds_need_are_tracked(self):
         tracked = set(subprocess.run(["git", "ls-files"], cwd=REPO, capture_output=True, text=True).stdout.split())

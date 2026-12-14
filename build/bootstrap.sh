@@ -113,7 +113,7 @@ copy_ollama() {        # DEST/ollama: CPU + Vulkan runtime + Qwen models (the la
 cmd_kit() {
     local k=${1:?usage: bootstrap.sh kit DIR}
     mkdir -p "$k"; k=$(cd "$k" && pwd)
-    for f in staging lite sysmedic-deploy build-iso.sh make-stick.sh vm.py bootstrap.sh; do ln -sfn "$REPO/build/$f" "$k/$f"; done
+    for f in staging lite sysmedic-deploy build-iso.sh make-stick.sh vm.py qemu-smoke.py bootstrap.sh; do ln -sfn "$REPO/build/$f" "$k/$f"; done
     say "Kit ready: $k  (scripts link to $REPO/build)"
     echo "    cd $k && ./bootstrap.sh fetch"
 }
