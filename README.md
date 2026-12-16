@@ -1,10 +1,32 @@
 # SysMedic
 
+[![CI](https://github.com/splippers/sysmedic/actions/workflows/ci.yml/badge.svg)](https://github.com/splippers/sysmedic/actions/workflows/ci.yml)
+
 *A CraicKen Studio project, part of CraicKen / Hyperiteration.*
 
 **An AI-assisted rescue system for field engineers.** Boot a broken PC from SysMedic. In about a minute it tells you, in plain English, what's wrong with the machine. An AI assistant then helps you fix it, while the customer's disks stay protected against any write you haven't explicitly allowed.
 
 SysMedic runs on Ubuntu 24.04 with the 7.0 HWE kernel. It boots on UEFI (with Secure Boot on) and legacy BIOS machines.
+
+---
+
+## Get SysMedic
+
+**There is no downloadable image yet.** Today you build SysMedic yourself from this repo; a downloadable Stick Lite image is planned once more real-hardware evidence is in (see the [hardware matrix](docs/HARDWARE-MATRIX.md)).
+
+You need an Ubuntu 24.04 (or newer) PC with **80 GB free**, internet and `sudo`. The build downloads about 13 GB (Ubuntu ISO, AI models, packages) and takes roughly **45 minutes** for a stick, 30 for a caddy.
+
+| Edition | Drive | Best first try? |
+|---|---|---|
+| **Stick Lite** | 4 GB+ USB stick | Yes – smallest build, cloud AI only |
+| **Stick** | 8 GB+ USB stick (USB 3 recommended) | Full offline AI |
+| **Caddy** | 128 GB+ SSD in a USB 3 enclosure | The workshop edition |
+
+> **Warning:** writing a stick or caddy **erases the target drive**. Check which `/dev/sdX` it is with `lsblk` before you start.
+
+Step by step: **[docs/BUILDING.md](docs/BUILDING.md)**. Test in QEMU before writing a drive; the guide shows how.
+
+New here and just want to help? Booting SysMedic on a real machine and reporting the result – pass or fail – is the most useful thing you can do. See [Reporting hardware results](#reporting-hardware-results).
 
 ---
 
@@ -140,6 +162,14 @@ menu.sh, scripts/, ...      the caddy's advanced toolkit (option 15): stress/bur
 - APFS is read-only (the read-write driver doesn't build on kernel 7.0). WPS isn't supported (use `nmtui`). Building a BCD from Linux isn't attempted (use WinRE).
 - Customer data (sessions, backups, transcripts) is kept in an encrypted vault (`sysmedic-vault`) once you set it up; until then a visit is held in memory only. Snapshot encryption for the Windows exchange partition is a separate mechanism (age), see [docs/EXCHANGE.md](docs/EXCHANGE.md).
 - The exchange partition and collector have been tested on synthetic images, in QEMU (UEFI Secure Boot and BIOS boot) and by text checks; they have **not yet been run on real Windows or on real hardware** (procedure in docs/HARDWARE-TESTING.md). Existing drives only get the partition when a stick is rewritten or a caddy rebuilt.
+
+## Reporting hardware results
+
+SysMedic is tested extensively in QEMU; real-hardware evidence is still early. Every machine it boots on makes it better, and failures are the most useful reports of all.
+
+Boot it on something real, then open a [hardware report](https://github.com/splippers/sysmedic/issues/new?template=hardware-report.yml) with the machine model, firmware (UEFI/BIOS, Secure Boot on or off), edition, version from the banner, and what happened. Screenshots welcome. **Remove customer data, BitLocker keys, passphrases and serial numbers first.** Results are recorded in the [hardware matrix](docs/HARDWARE-MATRIX.md).
+
+Bugs and ideas: [GitHub issues](https://github.com/splippers/sysmedic/issues). Security problems: please don't open a public issue – see [SECURITY.md](SECURITY.md).
 
 ## License
 

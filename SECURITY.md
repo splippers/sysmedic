@@ -19,7 +19,7 @@ editions can roll back with `sysmedic-update rollback`, so a bad update is recov
 **Do not open a public issue for a security problem.** Use one of these private channels:
 
 1. GitHub private security advisory: <https://github.com/splippers/sysmedic/security/advisories/new>
-2. Email: **sysmedic@splitters.tech** (put `SECURITY` in the subject)
+2. Email: **sysmedic@craicken.com** (put `SECURITY` in the subject)
 
 Include the SysMedic version and edition (caddy, stick, or Lite), the build commit if shown, what you did, what
 happened, and the smallest reproduction you can manage. A screenshot or transcript is useful, but **remove customer
@@ -49,7 +49,7 @@ I aim to acknowledge within 3 business days and to give a first assessment withi
 
 ## Secrets in the repository
 
-The repository is private, but releases are public and history is not a safe place for credentials.
+The repository and releases are public, and history is not a safe place for credentials.
 
 - `auth/auth.token`, `opencode.json`, `build/root*`, `sessions/`, `training/` and `build/tests/fixtures/` are ignored or
   deliberately untracked.

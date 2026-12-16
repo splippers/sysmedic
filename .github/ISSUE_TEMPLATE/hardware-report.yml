@@ -1,0 +1,70 @@
+name: Hardware report
+description: I booted SysMedic on a real machine (pass or fail)
+title: "[hardware] "
+labels: ["hardware"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for testing on real hardware. Failures are as useful as
+        passes. **Remove customer data, BitLocker keys, passphrases and
+        serial numbers before submitting.**
+  - type: input
+    id: machine
+    attributes:
+      label: Machine
+      description: "Model, and CPU/RAM if useful. No serial numbers."
+    validations:
+      required: true
+  - type: dropdown
+    id: firmware
+    attributes:
+      label: Firmware / boot
+      options:
+        - "UEFI, Secure Boot on"
+        - "UEFI, Secure Boot off"
+        - "Legacy BIOS"
+        - "Don't know"
+    validations:
+      required: true
+  - type: dropdown
+    id: edition
+    attributes:
+      label: Edition
+      options:
+        - "Stick Lite"
+        - "Stick"
+        - "Caddy"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: SysMedic version
+      description: "From the boot banner, e.g. 2026.12.13-19c3d4d6"
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: Result
+      options:
+        - "Pass – reached the triage scan"
+        - "Partial – booted but something failed"
+        - "Fail – did not boot / did not reach scan"
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: What happened
+      description: "First failing screen or command and its output; whether the disk was visible in firmware, lsblk and the scan; whether a different USB port/cable/enclosure changed anything. Screenshots welcome."
+    validations:
+      required: true
+  - type: checkboxes
+    id: safety
+    attributes:
+      label: Safety check
+      options:
+        - label: "Customer disks stayed read-only after boot (or: not checked)"
+        - label: "On Windows, only SM_EXCHANGE was visible, no format prompt (or: not checked)"
