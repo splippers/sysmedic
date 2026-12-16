@@ -22,9 +22,38 @@ You need an Ubuntu 24.04 (or newer) PC with **80 GB free**, internet and `sudo`.
 | **Stick** | 8 GB+ USB stick (USB 3 recommended) | Full offline AI |
 | **Caddy** | 128 GB+ SSD in a USB 3 enclosure | The workshop edition |
 
-> **Warning:** writing a stick or caddy **erases the target drive**. Check which `/dev/sdX` it is with `lsblk` before you start.
+> **Warning:** writing a stick or caddy **erases the target drive completely**. Before writing, confirm the target with `lsblk -o NAME,MODEL,SERIAL,SIZE,TRAN,TYPE,MOUNTPOINT` and pick the USB drive you intend to erase — not your system disk. Writing the wrong device can destroy data.
 
-Step by step: **[docs/BUILDING.md](docs/BUILDING.md)**. Test in QEMU before writing a drive; the guide shows how.
+Building locally from source is also the safest way to avoid redistributing bundled third-party software. To build a stick:
+
+```bash
+# 1) Get the source
+git clone https://github.com/splippers/sysmedic.git ~/sysmedic-repo
+
+# 2) Create a build kit (keeps build files separate from the repo)
+~/sysmedic-repo/build/bootstrap.sh kit ~/sysmedic-kit
+cd ~/sysmedic-kit
+
+# 3) Install build prerequisites
+sudo apt install git curl zstd python3 python3-pil squashfs-tools xorriso grub-pc-bin gdisk parted \
+  fdisk dosfstools e2fsprogs exfatprogs rsync util-linux qemu-system-x86 ovmf tesseract-ocr
+
+# 4) Download the base Ubuntu ISO / models / tools (pinned + verified)
+./bootstrap.sh fetch
+
+# 5) Build the stick base system, then the SysMedic stick image
+./bootstrap.sh stick-base
+./sysmedic-deploy --stick-image
+
+# 6) Test in QEMU before writing a drive
+python3 qemu-smoke.py --image stick-test.img
+
+# 7) Confirm the target USB device (see warning above), then write it
+lsblk -o NAME,MODEL,SERIAL,SIZE,TRAN,TYPE,MOUNTPOINT
+./sysmedic-deploy --stick /dev/sdX   # replace /dev/sdX with the confirmed USB stick
+```
+
+`sysmedic-deploy --stick` checks it is a USB disk, writes, and verifies byte-for-byte; it can take ~20 minutes on USB 2.0. For Stick Lite and caddy builds, troubleshooting, and full detail, see **[docs/BUILDING.md](docs/BUILDING.md)**.
 
 New here and just want to help? Booting SysMedic on a real machine and reporting the result – pass or fail – is the most useful thing you can do. See [Reporting hardware results](#reporting-hardware-results).
 
@@ -72,44 +101,6 @@ Full list: **[docs/CAPABILITIES.md](docs/CAPABILITIES.md)**
 5. Finish with `sysmedic-lock`, the **job report** (menu 3), and a clean shutdown.
 
 Step by step: **[docs/FIELD-GUIDE.md](docs/FIELD-GUIDE.md)**. On the drive itself: `sysmedic-help`. New to SysMedic? Run `sysmedic-learn` (menu **T**) for short guided lessons.
-
-## Build your own USB stick
-
-No prebuilt image is published. Build locally from source (safest way to avoid redistributing bundled third-party software).
-
-**Warning: writing a stick erases the target USB device completely.** Double-check the device name before writing. Use `lsblk -o NAME,MODEL,SERIAL,SIZE,TRAN,TYPE,MOUNTPOINT` and pick the USB stick you intend to erase — not your system disk.
-
-```bash
-# 1) Get the source
-git clone https://github.com/splippers/sysmedic.git ~/sysmedic-repo
-
-# 2) Create a build kit (keeps build files separate from the repo)
-~/sysmedic-repo/build/bootstrap.sh kit ~/sysmedic-kit
-cd ~/sysmedic-kit
-
-# 3) Install build prerequisites (Ubuntu 24.04+ build PC, ~80 GB free)
-sudo apt install git curl zstd python3 python3-pil squashfs-tools xorriso grub-pc-bin gdisk parted \
-  fdisk dosfstools e2fsprogs exfatprogs rsync util-linux qemu-system-x86 ovmf tesseract-ocr
-
-# 4) Download the base Ubuntu ISO / models / tools (pinned + verified)
-./bootstrap.sh fetch
-
-# 5) Build the stick base system, then the SysMedic stick image
-./bootstrap.sh stick-base
-./sysmedic-deploy --stick-image
-
-# 6) BEFORE WRITING: confirm the target USB device
-lsblk -o NAME,MODEL,SERIAL,SIZE,TRAN,TYPE,MOUNTPOINT
-# Make sure it is the USB stick you want to ERASE. Writing the wrong device can destroy data.
-
-# 7) Write the image to the USB stick (destructive)
-./sysmedic-deploy --stick /dev/sdX   # replace /dev/sdX with the confirmed USB stick
-```
-
-Notes:
-- `sysmedic-deploy --stick` checks it is a USB disk, writes, and verifies. It can take ~20 minutes on USB 2.0.
-- Test first if possible: `python3 qemu-smoke.py --image stick-test.img`.
-- For Stick Lite / caddy builds and full details, see **[docs/BUILDING.md](docs/BUILDING.md)**.
 
 ---
 
