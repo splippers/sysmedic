@@ -48,5 +48,6 @@ bindsym $mod+Down focus down
 # Mouse
 floating_modifier $mod normal
 
-# Startup: vault unlock greeter (pretty window) then desktop is ready.
-exec /bin/sh -lc '/usr/local/sbin/mount-persist >/dev/null 2>&1 || true; if python3 -c "import gi; gi.require_version(\"Gtk\",\"3.0\"); from gi.repository import Gtk" >/dev/null 2>&1; then exec /usr/local/bin/sysmedic-greeter >/tmp/sysmedic-greeter.out 2>&1; else exec foot --title "SysMedic vault unlock" -e /bin/bash -lc "/usr/local/sbin/sysmedic-vault unlock --boot || true; echo; echo Press Enter to close.; read -r"; fi'
+# Startup: terminal + vault unlock greeter (pretty window).
+exec foot --title "CraicKen.com SysMedic" -e /bin/bash -lc 'echo; echo "  CraicKen.com SysMedic desktop"; echo "  Keys: Super+Return terminal  Super+M rescue menu  Super+C control centre  Super+Shift+Q exit desktop"; echo "  Run: /usr/local/bin/sysmedic-greeter   (vault unlock/status window)"; echo "       /usr/local/bin/sysmedic-startup-checks   (connect + scan)"; echo; exec bash'
+exec /bin/sh -lc 'sleep 1; /usr/local/sbin/mount-persist >/dev/null 2>&1 || true; if python3 -c "import gi; gi.require_version(\"Gtk\",\"3.0\"); from gi.repository import Gtk" >/dev/null 2>&1; then exec /usr/local/bin/sysmedic-greeter >/tmp/sysmedic-greeter.out 2>&1; else exec foot --title "SysMedic vault unlock" -e /bin/bash -lc "/usr/local/sbin/sysmedic-vault unlock --boot || true; echo; echo Press Enter to close.; read -r"; fi'

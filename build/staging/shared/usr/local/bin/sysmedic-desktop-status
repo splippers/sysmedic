@@ -20,7 +20,7 @@ def battery():
             if os.path.exists(os.path.join(p, "capacity")):
                 bats.append(p)
     if not bats:
-        return {"text": "AC", "tooltip": "No battery detected", "class": "ac"}
+        return {"text": "BAT AC", "tooltip": "No battery detected", "class": "ac"}
     texts, tips, cls = [], [], "battery"
     for b in bats:
         name = os.path.basename(b)
@@ -39,7 +39,7 @@ def battery():
                 except Exception:
                     pass
                 break
-        icon = "⚡" if status == "charging" else "🔋"
+        icon = "CHR" if status == "charging" else "BAT"
         texts.append(f"{icon} {cap}%")
         tip = f"{name}: {cap}% {status}"
         if health is not None:
@@ -66,8 +66,8 @@ def vault():
             st = open("/run/sysmedic/vault.state").read().strip()
         except Exception:
             pass
-    icons = {"open": ("🔓 vault open", "ok"), "locked": ("🔒 vault locked", "warn"), "ram": ("🔒 vault locked (RAM)", "warn"),
-             "none": ("⚠ no vault", "warn"), "ram-none": ("⚠ no vault (RAM)", "warn"), "absent": ("vault absent", "warn")}
+    icons = {"open": ("VAULT open", "ok"), "locked": ("VAULT locked", "warn"), "ram": ("VAULT locked (RAM)", "warn"),
+             "none": ("NO VAULT", "warn"), "ram-none": ("NO VAULT (RAM)", "warn"), "absent": ("VAULT absent", "warn")}
     text, cls = icons.get(st, (f"vault {st}", "warn"))
     return {"text": text, "tooltip": f"Vault state: {st}", "class": cls}
 
@@ -76,10 +76,10 @@ def locks():
     out = sh(["/usr/local/sbin/sysmedic-guard", "status"])
     low = out.lower()
     if "unlocked" in low or "write-enabled" in low or "rw" in low.split():
-        return {"text": "⚠ disk unlocked", "tooltip": out[:500] or "A disk is unlocked for writes", "class": "warn"}
+        return {"text": "DISKS unlocked", "tooltip": out[:500] or "A disk is unlocked for writes", "class": "warn"}
     if "protected" in low or "locked" in low or "read-only" in low or "write-protected" in low:
-        return {"text": "🛡 disks protected", "tooltip": out[:500] or "Customer disks are write-protected", "class": "ok"}
-    return {"text": "🛡 disk status", "tooltip": out[:500] or "Run sysmedic-guard status for details", "class": "ok"}
+        return {"text": "DISKS protected", "tooltip": out[:500] or "Customer disks are write-protected", "class": "ok"}
+    return {"text": "DISKS status", "tooltip": out[:500] or "Run sysmedic-guard status for details", "class": "ok"}
 
 
 def uptime():
