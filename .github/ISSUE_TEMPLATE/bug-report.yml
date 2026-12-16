@@ -1,0 +1,29 @@
+name: Bug report
+description: Something in SysMedic misbehaved
+title: "[bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Security problem? Don't open a public issue – see SECURITY.md.
+        Remove customer data, keys and serial numbers from everything below.
+  - type: input
+    id: version
+    attributes:
+      label: SysMedic version and edition
+      description: "From the banner, e.g. 2026.12.13-19c3d4d6, Stick"
+    validations:
+      required: true
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened
+      description: "What you did, what you expected, what actually happened. Exact screen/command output helps."
+    validations:
+      required: true
+  - type: textarea
+    id: machine
+    attributes:
+      label: Machine
+      description: "Model, firmware (UEFI/BIOS, Secure Boot), storage type. No serial numbers."

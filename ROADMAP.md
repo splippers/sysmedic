@@ -1,6 +1,6 @@
 # SysMedic roadmap
 
-**Current:** 2026.10.02. Two editions (caddy and stick) from one build kit. See [docs/CHANGELOG.md](docs/CHANGELOG.md).
+**Current:** main, December 2026. Three builds (caddy, stick and Stick Lite) from one build kit. No downloadable image yet; build from source (see [docs/BUILDING.md](docs/BUILDING.md)). See [docs/CHANGELOG.md](docs/CHANGELOG.md).
 
 ## Done
 
