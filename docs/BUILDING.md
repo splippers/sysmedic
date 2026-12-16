@@ -89,11 +89,21 @@ Between GRUB and the SysMedic screen there should be no error text (earlier buil
 with the version and "Secure Boot on", the scan, and the assistant prompt. `-cpu host` matters: OpenCode needs AVX.
 `-enable-kvm` needs permission on `/dev/kvm`.
 
-**Write it:**
+**Write it (DESTRUCTIVE — erases the target device):**
+
+Before writing, confirm the target is the intended USB stick (not your system disk):
+
 ```bash
-./sysmedic-deploy --stick /dev/sdX   # checks it's a USB disk, writes, verifies byte-for-byte; ~20 min on USB 2.0
+lsblk -o NAME,MODEL,SERIAL,SIZE,TRAN,TYPE,MOUNTPOINT
 ```
-A stick that already has SysMedic gets its sessions backed up and restored around the write.
+
+Then write:
+
+```bash
+./sysmedic-deploy --stick /dev/sdX   # replace /dev/sdX with the confirmed USB stick
+```
+
+`sysmedic-deploy --stick` checks it is a USB disk, writes, and verifies byte-for-byte (~20 min on USB 2.0). A stick that already has SysMedic gets its sessions backed up and restored around the write.
 
 ## 4b. Build a caddy
 
