@@ -1,0 +1,126 @@
+#!/usr/bin/env python3
+"""Small status helpers for the SysMedic desktop panel."""
+import json
+import os
+import subprocess
+import sys
+import time
+
+
+def sh(cmd):
+    return subprocess.run(cmd, capture_output=True, text=True).stdout.strip()
+
+
+def battery():
+    base = "/sys/class/power_supply"
+    bats = []
+    if os.path.isdir(base):
+        for n in sorted(os.listdir(base)):
+            p = os.path.join(base, n)
+            if os.path.exists(os.path.join(p, "capacity")):
+                bats.append(p)
+    if not bats:
+        return {"text": "AC", "tooltip": "No battery detected", "class": "ac"}
+    texts, tips, cls = [], [], "battery"
+    for b in bats:
+        name = os.path.basename(b)
+        cap = sh(["cat", os.path.join(b, "capacity")]) or "?"
+        status = (sh(["cat", os.path.join(b, "status")]) or "unknown").lower()
+        health = None
+        for kind in ("energy", "charge"):
+            full = os.path.join(b, f"{kind}_full")
+            design = os.path.join(b, f"{kind}_full_design")
+            if os.path.exists(full) and os.path.exists(design):
+                try:
+                    f = float(open(full).read())
+                    d = float(open(design).read())
+                    if d > 0:
+                        health = round((f / d) * 100)
+                except Exception:
+                    pass
+                break
+        icon = "⚡" if status == "charging" else "🔋"
+        texts.append(f"{icon} {cap}%")
+        tip = f"{name}: {cap}% {status}"
+        if health is not None:
+            tip += f" | health {health}%"
+            if health < 70:
+                cls = "warn"
+        tips.append(tip)
+        try:
+            if int(cap) <= 15 and status != "charging":
+                cls = "critical"
+        except Exception:
+            pass
+    return {"text": " ".join(texts), "tooltip": "\n".join(tips), "class": cls}
+
+
+def vault():
+    st = "unknown"
+    try:
+        r = subprocess.run(["/usr/local/sbin/sysmedic-vault", "status", "--json"], capture_output=True, text=True, timeout=5)
+        if r.returncode == 0:
+            st = json.loads(r.stdout).get("state", st)
+    except Exception:
+        try:
+            st = open("/run/sysmedic/vault.state").read().strip()
+        except Exception:
+            pass
+    icons = {"open": ("🔓 vault open", "ok"), "locked": ("🔒 vault locked", "warn"), "ram": ("🔒 vault locked (RAM)", "warn"),
+             "none": ("⚠ no vault", "warn"), "ram-none": ("⚠ no vault (RAM)", "warn"), "absent": ("vault absent", "warn")}
+    text, cls = icons.get(st, (f"vault {st}", "warn"))
+    return {"text": text, "tooltip": f"Vault state: {st}", "class": cls}
+
+
+def locks():
+    out = sh(["/usr/local/sbin/sysmedic-guard", "status"])
+    low = out.lower()
+    if "unlocked" in low or "write-enabled" in low or "rw" in low.split():
+        return {"text": "⚠ disk unlocked", "tooltip": out[:500] or "A disk is unlocked for writes", "class": "warn"}
+    if "protected" in low or "locked" in low or "read-only" in low or "write-protected" in low:
+        return {"text": "🛡 disks protected", "tooltip": out[:500] or "Customer disks are write-protected", "class": "ok"}
+    return {"text": "🛡 disk status", "tooltip": out[:500] or "Run sysmedic-guard status for details", "class": "ok"}
+
+
+def uptime():
+    try:
+        s = float(open("/proc/uptime").read().split()[0])
+        h, m = int(s // 3600), int((s % 3600) // 60)
+        text = f"up {h}h {m:02d}m" if h else f"up {m}m"
+    except Exception:
+        text = "up ?"
+    return {"text": text, "tooltip": f"Uptime: {text}", "class": "ok"}
+
+
+def clock():
+    return {"text": time.strftime("%a %d %b %H:%M"), "tooltip": time.strftime("%A %d %B %Y %H:%M:%S %Z"), "class": "ok"}
+
+
+def plain():
+    b = battery(); v = vault(); l = locks(); u = uptime(); c = clock()
+    # plain text for swaybar
+    return f"{l['text']}  |  {v['text']}  |  {b['text']}  |  {u['text']}  |  {c['text']}  |  {c['tooltip']}"
+
+
+def main():
+    cmd = sys.argv[1] if len(sys.argv) > 1 else "all"
+    fns = {"battery": battery, "vault": vault, "locks": locks, "uptime": uptime, "clock": clock}
+    if cmd == "all":
+        print(json.dumps({k: v() for k, v in fns.items()}))
+    elif cmd == "swaybar":
+        # Continuous output for swaybar status_command
+        while True:
+            try:
+                print(plain(), flush=True)
+            except Exception:
+                print("CraicKen.com SysMedic", flush=True)
+            time.sleep(5)
+    elif cmd in fns:
+        print(json.dumps(fns[cmd]()))
+    else:
+        print(json.dumps({"text": cmd, "tooltip": "unknown"}))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

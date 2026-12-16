@@ -1,0 +1,17 @@
+#!/bin/bash
+# Run the normal SysMedic startup checks in a terminal.
+set -u
+. /usr/local/lib/sysmedic/ui.sh 2>/dev/null || true
+echo ""
+echo "  CraicKen.com SysMedic — startup checks"
+echo ""
+command -v netplan &>/dev/null && { netplan apply 2>/dev/null || true; }
+/usr/local/sbin/mount-persist || true
+/usr/local/bin/sysmedic-connect
+clear 2>/dev/null || true
+python3 /usr/local/lib/sysmedic/logo.py --animate --tagline "RESCUE SYSTEM" 2>/dev/null || true
+/usr/local/bin/sysmedic-with-rain --status "Scanning this PC…" --status "Customer disks are write-protected." \
+    -- /usr/local/bin/sysmedic-scan
+echo ""
+echo "  Startup checks complete. Press Enter to close."
+read -r _ || true

@@ -1,0 +1,52 @@
+# CraicKen.com SysMedic desktop (sway fallback) - lightweight WIMP environment
+set $mod Mod4
+set $term foot
+font pango:DejaVu Sans 10
+
+output * bg #070b14 solid_color
+
+# Status bar with SysMedic info
+bar {
+  position top
+  status_command /usr/local/bin/sysmedic-desktop-status swaybar
+  colors {
+    statusline #c5d1e6
+    background #070b14ee
+    focused_workspace #22d3ee #22d3ee #041018
+    inactive_workspace #0d1524 #0d1524 #c5d1e6
+  }
+}
+
+# Window look
+default_border pixel 2
+default_floating_border pixel 2
+gaps inner 4
+client.focused #22d3ee #1b2840 #f2f6ff #22d3ee #22d3ee
+client.unfocused #1b2840 #0d1524 #c5d1e6 #1b2840 #1b2840
+
+# Key bindings
+bindsym $mod+Return exec $term
+bindsym $mod+c exec sysmedic-control-centre
+bindsym $mod+a exec foot --title 'SysMedic AI assistant' sysmedic-ai-launch
+bindsym $mod+e exec foot --title 'Files' -e /bin/bash -lc 'ls -la /; exec bash'
+bindsym $mod+m exec foot --title 'SysMedic rescue menu' -e /opt/sysmedic/rescue-menu.sh
+bindsym $mod+q kill
+bindsym $mod+Shift+q exec swaymsg exit
+bindsym $mod+f fullscreen toggle
+bindsym $mod+space floating toggle
+bindsym $mod+1 workspace 1
+bindsym $mod+2 workspace 2
+bindsym $mod+3 workspace 3
+bindsym $mod+Shift+1 move container to workspace 1
+bindsym $mod+Shift+2 move container to workspace 2
+bindsym $mod+Shift+3 move container to workspace 3
+bindsym $mod+Left focus left
+bindsym $mod+Right focus right
+bindsym $mod+Up focus up
+bindsym $mod+Down focus down
+
+# Mouse
+floating_modifier $mod normal
+
+# Startup: vault unlock greeter (pretty window) then desktop is ready.
+exec /bin/sh -lc '/usr/local/sbin/mount-persist >/dev/null 2>&1 || true; if python3 -c "import gi; gi.require_version(\"Gtk\",\"3.0\"); from gi.repository import Gtk" >/dev/null 2>&1; then exec /usr/local/bin/sysmedic-greeter >/tmp/sysmedic-greeter.out 2>&1; else exec foot --title "SysMedic vault unlock" -e /bin/bash -lc "/usr/local/sbin/sysmedic-vault unlock --boot || true; echo; echo Press Enter to close.; read -r"; fi'

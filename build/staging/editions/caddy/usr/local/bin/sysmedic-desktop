@@ -1,37 +1,55 @@
 #!/bin/bash
-# sysmedic-desktop — SysMedic's graphical desktop (menu G): windows, mouse, a panel, the Control Centre.
-# Optional and separate: the consoles keep working (Ctrl+Alt+F1/F2). Quitting (panel ⏻ or right-click → Back to
-# the console) returns to the rescue menu. Disk writes stay behind the kernel write protection, as everywhere.
+# sysmedic-desktop — CraicKen.com SysMedic graphical desktop.
+# Starts a lightweight labwc session with SysMedic tools. Console fallback remains available.
 set -u
 . /usr/local/lib/sysmedic/ui.sh 2>/dev/null
 CONF=/etc/sysmedic/desktop
+BOOT=0
+case "${1:-}" in --boot) BOOT=1 ;; esac
 [ "$(id -u)" = 0 ] || { echo "Run as root."; exit 1; }
 
+if [ "$BOOT" = 1 ]; then
+    grep -qw sysmedic.nogui /proc/cmdline 2>/dev/null && exit 1
+    [ -e /etc/sysmedic/nogui ] && exit 1
+fi
+
 mem_gb=$(( ($(awk '/MemTotal/ {print $2}' /proc/meminfo) + 524288) / 1048576 ))
-if [ "$mem_gb" -lt 4 ]; then
-    ui_warn "The desktop needs 4 GB RAM; this machine has ${mem_gb} GB" "the console tools do everything the desktop does"
+if [ "$mem_gb" -lt 3 ]; then
+    [ "$BOOT" = 1 ] && exit 1
+    ui_warn "The desktop needs 3 GB RAM; this machine has ${mem_gb} GB" "the console tools do everything the desktop does"
     sleep 4; exit 1
 fi
 if ! ls /dev/dri/card* >/dev/null 2>&1; then
+    [ "$BOOT" = 1 ] && exit 1
     ui_warn "No graphics device (/dev/dri) for the desktop" "the console tools do everything the desktop does"
     sleep 4; exit 1
 fi
-command -v labwc >/dev/null || { ui_warn "labwc isn't installed on this drive"; sleep 3; exit 1; }
+command -v labwc >/dev/null || { [ "$BOOT" = 1 ] && exit 1; ui_warn "labwc isn't installed on this drive"; sleep 3; exit 1; }
+command -v python3 >/dev/null || { [ "$BOOT" = 1 ] && exit 1; echo "python3 missing"; exit 1; }
 
-# The Control Centre is the phone dashboard on this screen: make sure it's serving
+# Boot prep (same essentials as the console flow, but vault unlock is done by the GUI greeter).
+if [ "$BOOT" = 1 ]; then
+    mountpoint -q /mnt/persist || /usr/local/sbin/mount-persist >/dev/null 2>&1 || true
+    command -v netplan &>/dev/null && { netplan apply 2>/dev/null || true; }
+    setsid -f /usr/local/bin/sysmedic-dash --serve >/dev/null 2>&1 </dev/null
+fi
+
+# Ensure dashboard is up for the Control Centre window.
 curl -sf -o /dev/null --max-time 2 http://127.0.0.1:8080/ 2>/dev/null || \
     setsid -f /usr/local/bin/sysmedic-dash --serve >/dev/null 2>&1 </dev/null
 
-clear
-ui_run "Starting the desktop…" "quit from the panel's ⏻ or the right-click menu; Ctrl+Alt+F1/F2 are the consoles"
+clear 2>/dev/null || true
+ui_run "Starting the desktop…" "quit from the panel's ⇦ Console or the right-click menu; Ctrl+Alt+F1/F2 are the consoles"
 . /etc/sysmedic/audit.sh 2>/dev/null
 printf '%s [desktop] started\n' "$(date -Is)" >> "$(_sysmedic_audit_file 2>/dev/null || echo /run/sysmedic/audit.log)" 2>/dev/null
 mkdir -p -m 700 /run/user/0
-# app settings live in RAM for this session (foot, fuzzel from SysMedic's; GTK apps write theirs here, not /etc)
 rm -rf /run/user/0/sysmedic-config; mkdir -p /run/user/0/sysmedic-config
-cp -a "$CONF/foot" "$CONF/fuzzel" /run/user/0/sysmedic-config/
+cp -a "$CONF/foot" "$CONF/fuzzel" /run/user/0/sysmedic-config/ 2>/dev/null || true
+
 before=$(fgconsole 2>/dev/null)
-openvt -s -w -- sh -c "LIBSEAT_BACKEND=builtin XDG_RUNTIME_DIR=/run/user/0 WLR_RENDERER_ALLOW_SOFTWARE=1 \
+openvt -s -w -- sh -c "export LIBSEAT_BACKEND=builtin XDG_RUNTIME_DIR=/run/user/0 WLR_RENDERER_ALLOW_SOFTWARE=1; \
     labwc -C $CONF/labwc >/run/sysmedic/desktop.log 2>&1"
-[ -n "$before" ] && chvt "$before"
-printf '%s [desktop] closed\n' "$(date -Is)" >> "$(_sysmedic_audit_file 2>/dev/null || echo /run/sysmedic/audit.log)" 2>/dev/null
+rc=$?
+[ -n "$before" ] && chvt "$before" 2>/dev/null || true
+printf '%s [desktop] closed (rc=%s)\n' "$(date -Is)" "$rc" >> "$(_sysmedic_audit_file 2>/dev/null || echo /run/sysmedic/audit.log)" 2>/dev/null
+exit $rc

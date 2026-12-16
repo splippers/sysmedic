@@ -59,6 +59,13 @@ elif [ -t 0 ] && [ "$console" = /dev/tty1 ] && [ -z "$AMBULANCE_LAUNCHED" ]; the
     rm -rf /root/.local/share/opencode/storage /root/.local/share/opencode/snapshot /root/.local/share/opencode/log \
            /root/.local/share/opencode/opencode.db* /root/.local/share/opencode/tool-output 2>/dev/null
 
+    # Primary environment: lightweight desktop with GUI vault unlock.
+    # Console flow remains the fallback (also available via Ctrl+Alt+F2 or nogui).
+    if [ -x /usr/local/bin/sysmedic-desktop ] && [ ! -e /etc/sysmedic/nogui ] && ! grep -qw sysmedic.nogui /proc/cmdline 2>/dev/null; then
+        /usr/local/bin/sysmedic-desktop --boot && exec /usr/local/bin/ambulance
+        # Desktop unavailable or exited: fall through to console flow.
+    fi
+
     # Quick network attempt — don't block
     command -v netplan &>/dev/null && { netplan apply 2>/dev/null || true; }
     # First screen: the vault's passphrase (customer data, and the Wi-Fi networks remembered in it)

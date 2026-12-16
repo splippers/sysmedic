@@ -299,8 +299,13 @@ def open_container(passphrase):
     return True
 
 
-def ask_passphrase(prompt):
+def ask_passphrase(prompt, stdin=False):
     try:
+        if stdin:
+            line = sys.stdin.readline()
+            if not line:
+                return ""
+            return line.rstrip("\n").rstrip("\r")
         return getpass.getpass(prompt)
     except (EOFError, KeyboardInterrupt):
         print()
@@ -309,7 +314,7 @@ def ask_passphrase(prompt):
 
 # ── Commands ───────────────────────────────────────────────────────────────
 
-def unlock(boot=False):
+def unlock(boot=False, stdin_pass=False):
     st = state()
     if st == "absent":
         print("  SysMedic's data partition isn't mounted (mount-persist): nothing to unlock.")
@@ -319,8 +324,11 @@ def unlock(boot=False):
             print(f"  {G}✔{N} The vault is already open.")
         return 0
     if st in ("none", "ram-none"):
-        if not sys.stdin.isatty():
+        if not sys.stdin.isatty() and not stdin_pass:
             return 0
+        if stdin_pass:
+            print(f"  {Y}▲{N} No vault is set up yet. Use: sysmedic-vault setup")
+            return 1
         print(f"\n  {B}Customer data on this drive isn't encrypted yet.{N}")
         print(f"  {D}Set up the encrypted vault (2 minutes): a passphrase for this drive, and a recovery key to write down.{N}")
         a = input(f"  {CY}❯{N} Set it up now? [Y/n] ").strip().lower()
@@ -328,8 +336,20 @@ def unlock(boot=False):
             return setup()
         print(f"  {Y}▲{N} Not set up: this visit is kept in memory only, and lost at shutdown. Later: sysmedic-vault setup")
         return 0
-    print(f"\n  {B}Encrypted vault{N} {D}(sessions, backups, transcripts on this drive){N}")
+    if not stdin_pass:
+        print(f"\n  {B}Encrypted vault{N} {D}(sessions, backups, transcripts on this drive){N}")
     for attempt in range(3):
+        if stdin_pass:
+            p = ask_passphrase("", stdin=True)
+            if not p:
+                return 1
+            if open_container(p):
+                adopt()
+                audit("vault unlocked")
+                print(f"  {G}✔{N} Vault open: this visit is saved, encrypted.")
+                return 0
+            print(f"  {R}✖{N} Wrong passphrase.")
+            return 1
         p = ask_passphrase("  Passphrase (Enter = skip, this visit stays in memory): ")
         if not p:
             break
@@ -434,9 +454,10 @@ def setup(here=False):
         break
     st = os.statvfs(PERSIST)
     free = st.f_bavail * st.f_frsize
-    size = int(min(free - max(1 << 30, free // 10), 400 << 30)) // (1 << 20) * (1 << 20)
-    if size < 512 << 20:
-        print(f"  {R}✖{N} Not enough free space on SysMedic's drive for a vault ({free >> 20} MB free).")
+    # Reports/transcripts only: keep the vault small so it fits easily on the stick.
+    size = 256 << 20
+    if free < size + (64 << 20):
+        print(f"  {R}✖{N} Not enough free space on SysMedic's drive for a 256 MB vault ({free >> 20} MB free).")
         time.sleep(4)
         return 1
     rkey = recovery_key()
@@ -448,7 +469,7 @@ def setup(here=False):
         k2.write_text(rkey)
         os.chmod(k1, 0o600)
         os.chmod(k2, 0o600)
-        print(f"\n  Creating a {size >> 30} GB vault (a minute or two)…")
+        print(f"\n  Creating a {size >> 20} MB encrypted vault (a minute or two)…")
         run(["fallocate", "-l", str(size), str(CONTAINER)], check=True)
         os.chmod(CONTAINER, 0o600)
         # Argon2id with a modest memory cost: the drive must unlock on 4 GB laptops too
@@ -810,7 +831,7 @@ def main():
     if cmd == "prepare":
         return prepare()
     if cmd == "unlock":
-        return unlock(boot="--boot" in args)
+        return unlock(boot="--boot" in args, stdin_pass="--stdin" in args)
     if cmd == "setup":
         return setup(here="--here" in args)
     if cmd == "passphrase":

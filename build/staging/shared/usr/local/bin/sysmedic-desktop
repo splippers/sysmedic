@@ -1,0 +1,66 @@
+#!/bin/bash
+# sysmedic-desktop — CraicKen.com SysMedic graphical desktop.
+# Starts a lightweight labwc session with SysMedic tools. Console fallback remains available.
+set -u
+. /usr/local/lib/sysmedic/ui.sh 2>/dev/null
+CONF=/etc/sysmedic/desktop
+BOOT=0
+case "${1:-}" in --boot) BOOT=1 ;; esac
+[ "$(id -u)" = 0 ] || { echo "Run as root."; exit 1; }
+
+if [ "$BOOT" = 1 ]; then
+    grep -qw sysmedic.nogui /proc/cmdline 2>/dev/null && exit 1
+    [ -e /etc/sysmedic/nogui ] && exit 1
+fi
+
+mem_gb=$(( ($(awk '/MemTotal/ {print $2}' /proc/meminfo) + 524288) / 1048576 ))
+if [ "$mem_gb" -lt 3 ]; then
+    [ "$BOOT" = 1 ] && exit 1
+    ui_warn "The desktop needs 3 GB RAM; this machine has ${mem_gb} GB" "the console tools do everything the desktop does"
+    sleep 4; exit 1
+fi
+if ! ls /dev/dri/card* >/dev/null 2>&1; then
+    [ "$BOOT" = 1 ] && exit 1
+    ui_warn "No graphics device (/dev/dri) for the desktop" "the console tools do everything the desktop does"
+    sleep 4; exit 1
+fi
+WM=""
+if command -v labwc >/dev/null 2>&1; then
+    WM=labwc
+elif command -v sway >/dev/null 2>&1; then
+    WM=sway
+fi
+[ -n "$WM" ] || { [ "$BOOT" = 1 ] && exit 1; ui_warn "No supported desktop compositor (labwc/sway) is installed"; sleep 3; exit 1; }
+command -v python3 >/dev/null || { [ "$BOOT" = 1 ] && exit 1; echo "python3 missing"; exit 1; }
+
+# Boot prep (same essentials as the console flow, but vault unlock is done by the GUI greeter).
+if [ "$BOOT" = 1 ]; then
+    mountpoint -q /mnt/persist || /usr/local/sbin/mount-persist >/dev/null 2>&1 || true
+    command -v netplan &>/dev/null && { netplan apply 2>/dev/null || true; }
+    setsid -f /usr/local/bin/sysmedic-dash --serve >/dev/null 2>&1 </dev/null
+fi
+
+# Ensure dashboard is up for the Control Centre window.
+curl -sf -o /dev/null --max-time 2 http://127.0.0.1:8080/ 2>/dev/null || \
+    setsid -f /usr/local/bin/sysmedic-dash --serve >/dev/null 2>&1 </dev/null
+
+clear 2>/dev/null || true
+ui_run "Starting the desktop ($WM)…" "quit from the panel/menu or Super+Shift+Q; Ctrl+Alt+F1/F2 are the consoles"
+. /etc/sysmedic/audit.sh 2>/dev/null
+printf '%s [desktop] started (%s)\n' "$(date -Is)" "$WM" >> "$(_sysmedic_audit_file 2>/dev/null || echo /run/sysmedic/audit.log)" 2>/dev/null
+mkdir -p -m 700 /run/user/0
+rm -rf /run/user/0/sysmedic-config; mkdir -p /run/user/0/sysmedic-config
+cp -a "$CONF/foot" "$CONF/fuzzel" /run/user/0/sysmedic-config/ 2>/dev/null || true
+
+before=$(fgconsole 2>/dev/null)
+if [ "$WM" = "sway" ]; then
+    openvt -s -w -- sh -c "export LIBSEAT_BACKEND=builtin XDG_RUNTIME_DIR=/run/user/0 WLR_RENDERER_ALLOW_SOFTWARE=1 XDG_CONFIG_HOME=$CONF; \
+        sway -c $CONF/sway/config >/run/sysmedic/desktop.log 2>&1"
+else
+    openvt -s -w -- sh -c "export LIBSEAT_BACKEND=builtin XDG_RUNTIME_DIR=/run/user/0 WLR_RENDERER_ALLOW_SOFTWARE=1; \
+        labwc -C $CONF/labwc >/run/sysmedic/desktop.log 2>&1"
+fi
+rc=$?
+[ -n "$before" ] && chvt "$before" 2>/dev/null || true
+printf '%s [desktop] closed (rc=%s)\n' "$(date -Is)" "$rc" >> "$(_sysmedic_audit_file 2>/dev/null || echo /run/sysmedic/audit.log)" 2>/dev/null
+exit $rc

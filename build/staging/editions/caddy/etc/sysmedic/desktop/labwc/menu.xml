@@ -1,11 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <openbox_menu>
   <menu id="root-menu" label="SysMedic">
+    <item label="Vault unlock / status"><action name="Execute" command="/usr/local/bin/sysmedic-greeter" /></item>
+    <item label="Startup checks (connect + scan)"><action name="Execute" command="foot --title 'SysMedic startup checks' /usr/local/bin/sysmedic-startup-checks" /></item>
     <item label="Control Centre (scan, tests, BitLocker, job report)"><action name="Execute" command="sysmedic-control-centre" /></item>
     <item label="AI assistant"><action name="Execute" command="foot --title 'SysMedic AI assistant' sysmedic-ai-launch" /></item>
     <separator />
     <item label="Rescue menu (all console tools)"><action name="Execute" command="foot --title 'SysMedic rescue menu' -e /opt/sysmedic/rescue-menu.sh" /></item>
     <item label="Tests"><action name="Execute" command="foot --title 'SysMedic tests' sysmedic-tests menu" /></item>
+    <item label="Multimedia tests (camera/mic/speakers/screen)"><action name="Execute" command="foot --title 'SysMedic multimedia tests' -e /usr/local/bin/sysmedic-tests media" /></item>
     <item label="Windows check-up"><action name="Execute" command="foot --hold --title 'Windows check-up' sh -c 'sysmedic-win checkup'" /></item>
     <item label="Disk space (what fills each disk)"><action name="Execute" command="foot --title 'Disk space' sysmedic-du" /></item>
     <item label="Graphics benchmark (on screen)"><action name="Execute" command="foot --hold --title 'Graphics benchmark' sysmedic-tests start gpu-bench" /></item>

@@ -1,0 +1,331 @@
+#!/usr/bin/env python3
+"""sysmedic-greeter — CraicKen.com SysMedic graphical vault unlock / welcome window."""
+import json
+import os
+import subprocess
+import sys
+import time
+
+gi = None
+try:
+    import gi as _gi
+    gi = _gi
+    gi.require_version("Gtk", "3.0")
+    from gi.repository import Gtk, Gdk, GLib, Pango
+except Exception as e:
+    print(f"sysmedic-greeter: GTK not available: {e}", file=sys.stderr)
+    sys.exit(2)
+
+RUN = "/run/sysmedic"
+VAULT = "/usr/local/sbin/sysmedic-vault"
+MOUNT = "/usr/local/sbin/mount-persist"
+
+
+def run(cmd, inp=None):
+    return subprocess.run(cmd, input=inp, capture_output=True, text=True)
+
+
+def vault_state():
+    r = run([VAULT, "status", "--json"])
+    if r.returncode == 0:
+        try:
+            return json.loads(r.stdout.strip() or "{}")
+        except Exception:
+            pass
+    try:
+        return {"state": open(f"{RUN}/vault.state").read().strip()}
+    except Exception:
+        return {"state": "unknown"}
+
+
+def ensure_persist():
+    if not os.path.ismount("/mnt/persist"):
+        run([MOUNT])
+
+
+def uptime_text():
+    try:
+        s = float(open("/proc/uptime").read().split()[0])
+        h, m = int(s // 3600), int((s % 3600) // 60)
+        return f"{h}h {m:02d}m" if h else f"{m} min"
+    except Exception:
+        return "unknown"
+
+
+def battery_text():
+    base = "/sys/class/power_supply"
+    bats = [os.path.join(base, n) for n in os.listdir(base)] if os.path.isdir(base) else []
+    bats = [b for b in bats if os.path.exists(os.path.join(b, "capacity"))]
+    if not bats:
+        return "No battery detected"
+    parts = []
+    for b in sorted(bats):
+        try:
+            cap = open(os.path.join(b, "capacity")).read().strip()
+            status = open(os.path.join(b, "status")).read().strip()
+        except Exception:
+            continue
+        health = None
+        for full_name in ("energy_full", "charge_full"):
+            full = os.path.join(b, full_name)
+            design = os.path.join(b, full_name + "_design")
+            if os.path.exists(full) and os.path.exists(design):
+                try:
+                    f = float(open(full).read().strip())
+                    d = float(open(design).read().strip())
+                    if d > 0:
+                        health = f"{(f / d) * 100:.0f}% health"
+                except Exception:
+                    pass
+                break
+        name = os.path.basename(b)
+        text = f"{name}: {cap}% ({status.lower()})"
+        if health:
+            text += f", {health}"
+        parts.append(text)
+    return "  |  ".join(parts) if parts else "Battery status unavailable"
+
+
+def disk_lock_text():
+    r = run(["/usr/local/sbin/sysmedic-guard", "status"])
+    out = (r.stdout or r.stderr or "").strip().splitlines()
+    # keep a short useful summary
+    lines = [l.strip() for l in out if l.strip()]
+    if not lines:
+        return "Unknown (sysmedic-guard not available)"
+    # first non-empty line is usually the summary
+    for l in lines:
+        if "protect" in l.lower() or "lock" in l.lower() or "write" in l.lower() or "unlock" in l.lower():
+            return l[:140]
+    return lines[0][:140]
+
+
+def now_text():
+    return time.strftime("%A %d %B %Y  %H:%M:%S %Z")
+
+
+class Greeter(Gtk.Window):
+    def __init__(self):
+        super().__init__(title="CraicKen.com SysMedic")
+        self.set_default_size(760, 520)
+        self.set_position(Gtk.WindowPosition.CENTER)
+        self.set_border_width(18)
+        self.connect("destroy", Gtk.main_quit)
+        self.result = "console"
+
+        css = Gtk.CssProvider()
+        css.load_from_data(b"""
+        window { background: #070b14; color: #c5d1e6; }
+        .brand { color: #22d3ee; font-size: 28px; font-weight: 700; }
+        .sub { color: #6b7a93; font-size: 13px; }
+        .card { background: #0d1524; border: 1px solid #1b2840; border-radius: 10px; padding: 14px; }
+        .ok { color: #3ddc97; }
+        .warn { color: #f6c453; }
+        .bad { color: #f25f5c; }
+        .status { color: #c5d1e6; font-size: 12px; font-family: monospace; }
+        button { background: #111c30; color: #f2f6ff; border-radius: 8px; padding: 8px 14px; }
+        button.primary { background: #22d3ee; color: #041018; font-weight: 700; }
+        button.danger { background: #3a1d22; color: #ffb4b4; }
+        entry { background: #0a111e; color: #f2f6ff; border: 1px solid #1b2840; border-radius: 8px; padding: 8px; }
+        """)
+        screen = Gdk.Screen.get_default()
+        Gtk.StyleContext.add_provider_for_screen(screen, css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
+        self.add(root)
+
+        brand = Gtk.Label(label="CraicKen.com SysMedic")
+        brand.get_style_context().add_class("brand")
+        brand.set_halign(Gtk.Align.START)
+        root.pack_start(brand, False, False, 0)
+
+        sub = Gtk.Label(label="Rescue desktop — unlock the vault, then start work. Console is always available.")
+        sub.get_style_context().add_class("sub")
+        sub.set_halign(Gtk.Align.START)
+        root.pack_start(sub, False, False, 0)
+
+        self.status_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        self.status_box.get_style_context().add_class("card")
+        root.pack_start(self.status_box, False, False, 0)
+        self.status_labels = {}
+        for key in ("time", "uptime", "battery", "disklock", "vault"):
+            lbl = Gtk.Label(label="")
+            lbl.get_style_context().add_class("status")
+            lbl.set_halign(Gtk.Align.START)
+            lbl.set_line_wrap(True)
+            self.status_labels[key] = lbl
+            self.status_box.pack_start(lbl, False, False, 0)
+
+        self.main_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        self.main_card.get_style_context().add_class("card")
+        root.pack_start(self.main_card, True, True, 0)
+
+        self.vault_title = Gtk.Label()
+        self.vault_title.set_halign(Gtk.Align.START)
+        self.vault_title.set_markup("<b>Vault</b>")
+        self.main_card.pack_start(self.vault_title, False, False, 0)
+
+        self.vault_detail = Gtk.Label()
+        self.vault_detail.set_halign(Gtk.Align.START)
+        self.vault_detail.set_line_wrap(True)
+        self.main_card.pack_start(self.vault_detail, False, False, 0)
+
+        self.pass_entry = Gtk.Entry()
+        self.pass_entry.set_placeholder_text("Vault passphrase")
+        self.pass_entry.set_visibility(False)
+        self.pass_entry.set_invisible_char("•")
+        self.pass_entry.connect("activate", lambda *_: self.do_unlock())
+        self.main_card.pack_start(self.pass_entry, False, False, 0)
+
+        self.feedback = Gtk.Label(label="")
+        self.feedback.set_halign(Gtk.Align.START)
+        self.feedback.set_line_wrap(True)
+        self.main_card.pack_start(self.feedback, False, False, 0)
+
+        actions = Gtk.Box(spacing=8)
+        self.main_card.pack_start(actions, False, False, 0)
+
+        self.unlock_btn = Gtk.Button(label="Unlock vault")
+        self.unlock_btn.get_style_context().add_class("primary")
+        self.unlock_btn.connect("clicked", lambda *_: self.do_unlock())
+        actions.pack_start(self.unlock_btn, False, False, 0)
+
+        self.setup_btn = Gtk.Button(label="Set up vault")
+        self.setup_btn.connect("clicked", lambda *_: self.do_setup())
+        actions.pack_start(self.setup_btn, False, False, 0)
+
+        self.continue_btn = Gtk.Button(label="Continue without vault (RAM only)")
+        self.continue_btn.connect("clicked", lambda *_: self.do_continue())
+        actions.pack_start(self.continue_btn, False, False, 0)
+
+        bottom = Gtk.Box(spacing=8)
+        root.pack_end(bottom, False, False, 0)
+
+        console = Gtk.Button(label="Open console menu")
+        console.connect("clicked", lambda *_: self.open_console())
+        bottom.pack_start(console, False, False, 0)
+
+        terminal = Gtk.Button(label="Open terminal")
+        terminal.connect("clicked", lambda *_: self.open_terminal())
+        bottom.pack_start(terminal, False, False, 0)
+
+        checks = Gtk.Button(label="Startup checks")
+        checks.connect("clicked", lambda *_: self.open_terminal(["/usr/local/bin/sysmedic-startup-checks"]))
+        bottom.pack_start(checks, False, False, 0)
+
+        reboot = Gtk.Button(label="Reboot")
+        reboot.connect("clicked", lambda *_: subprocess.Popen(["systemctl", "reboot"]))
+        bottom.pack_end(reboot, False, False, 0)
+
+        shutdown = Gtk.Button(label="Shut down")
+        shutdown.get_style_context().add_class("danger")
+        shutdown.connect("clicked", lambda *_: subprocess.Popen(["systemctl", "poweroff"]))
+        bottom.pack_end(shutdown, False, False, 0)
+
+        self._lock_cache = "Checking…"
+        self._lock_tick = 0
+        GLib.timeout_add_seconds(1, self.refresh)
+        self.refresh()
+
+    def refresh(self):
+        ensure_persist()
+        st = vault_state().get("state", "unknown")
+        self.status_labels["time"].set_text(f"Time:     {now_text()}")
+        self.status_labels["uptime"].set_text(f"Uptime:   {uptime_text()}")
+        self.status_labels["battery"].set_text(f"Battery:  {battery_text()}")
+        self._lock_tick -= 1
+        if self._lock_tick <= 0:
+            self._lock_cache = disk_lock_text()
+            self._lock_tick = 10
+        self.status_labels["disklock"].set_text(f"Disks:    {self._lock_cache}")
+        self.status_labels["vault"].set_text(f"Vault:    {st}")
+
+        if st == "open":
+            self.vault_detail.set_text("Vault is open. Customer data on this drive is encrypted and saved for this visit.")
+            self.pass_entry.hide()
+            self.unlock_btn.hide()
+            self.setup_btn.hide()
+            self.continue_btn.set_label("Continue to desktop")
+            self.continue_btn.get_style_context().add_class("primary")
+        elif st in ("locked", "ram"):
+            self.vault_detail.set_text("Vault is locked. Enter the passphrase to save this visit into the encrypted vault. You can also continue in RAM only.")
+            self.pass_entry.show()
+            self.unlock_btn.show()
+            self.setup_btn.hide()
+            self.continue_btn.set_label("Continue without vault (RAM only)")
+        elif st in ("none", "ram-none"):
+            self.vault_detail.set_text("No encrypted vault is set up yet. Set one up to protect sessions, backups and transcripts on this drive. You can also continue in RAM only.")
+            self.pass_entry.hide()
+            self.unlock_btn.hide()
+            self.setup_btn.show()
+            self.continue_btn.set_label("Continue without vault (RAM only)")
+        else:
+            self.vault_detail.set_text(f"Vault state: {st}. You can open a terminal or console for manual recovery.")
+            self.pass_entry.hide()
+            self.unlock_btn.hide()
+            self.setup_btn.hide()
+        return True
+
+    def set_feedback(self, text, ok=False):
+        self.feedback.set_markup(f"<span foreground='{'#3ddc97' if ok else '#f6c453'}'>{GLib.markup_escape_text(text)}</span>")
+
+    def do_unlock(self):
+        p = self.pass_entry.get_text()
+        if not p:
+            self.set_feedback("Enter the vault passphrase.")
+            return
+        self.set_feedback("Unlocking…")
+        while Gtk.events_pending():
+            Gtk.main_iteration()
+        r = run([VAULT, "unlock", "--stdin"], inp=p + "\n")
+        self.pass_entry.set_text("")
+        if r.returncode == 0:
+            self.set_feedback((r.stdout.strip().splitlines() or ["Vault open."])[-1], ok=True)
+            self.refresh()
+            GLib.timeout_add(400, self.do_continue)
+        else:
+            msg = (r.stdout or r.stderr).strip().splitlines()
+            self.set_feedback(msg[-1] if msg else "Unlock failed.")
+
+    def do_setup(self):
+        # Setup needs recovery-key display/confirmation; run the real CLI in a terminal.
+        self.open_terminal([VAULT, "setup"])
+        self.set_feedback("Vault setup running in terminal. When finished, this window will refresh.")
+
+    def do_continue(self):
+        self.result = "desktop"
+        Gtk.main_quit()
+
+    def open_console(self):
+        # Launch the console rescue menu in a terminal (desktop stays available).
+        try:
+            subprocess.Popen(["foot", "--title", "SysMedic rescue menu", "-e", "/opt/sysmedic/rescue-menu.sh"])
+        except Exception:
+            pass
+
+    def open_terminal(self, cmd=None):
+        argv = ["foot", "--title", "SysMedic Terminal"]
+        if cmd:
+            argv += ["--"] + cmd
+        try:
+            subprocess.Popen(argv)
+        except Exception:
+            try:
+                subprocess.Popen(["x-terminal-emulator"])
+            except Exception:
+                pass
+
+
+def main():
+    ensure_persist()
+    win = Greeter()
+    win.show_all()
+    # hide irrelevant controls after show_all
+    win.refresh()
+    Gtk.main()
+    print(win.result)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -277,7 +277,7 @@ while true; do
             if command -v labwc >/dev/null && [ -x /usr/local/bin/sysmedic-desktop ]; then
                 /usr/local/bin/sysmedic-desktop
             else
-                clear; ui_info "The graphical desktop isn't on this drive" "it's on the caddy edition; this drive has the console tools"; pause
+                clear; ui_info "The graphical desktop isn't available" "needs labwc and a graphics device; the console tools work the same"; pause
             fi
             ;;
         r|R)
