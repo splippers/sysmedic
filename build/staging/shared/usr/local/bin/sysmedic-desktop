@@ -38,6 +38,10 @@ if [ "$BOOT" = 1 ]; then
     mountpoint -q /mnt/persist || /usr/local/sbin/mount-persist >/dev/null 2>&1 || true
     command -v netplan &>/dev/null && { netplan apply 2>/dev/null || true; }
     setsid -f /usr/local/bin/sysmedic-dash --serve >/dev/null 2>&1 </dev/null
+    # Brief digital rain on boot (skippable with a key press; disabled by /etc/sysmedic/no-rain).
+    if [ ! -e /etc/sysmedic/no-rain ] && [ -x /usr/local/bin/sysmedic-with-rain ]; then
+        /usr/local/bin/sysmedic-with-rain --status "Starting CraicKen.com SysMedic…" --status "Loading the desktop…" -- /bin/sleep 2 || true
+    fi
 fi
 
 # Ensure dashboard is up for the Control Centre window.
