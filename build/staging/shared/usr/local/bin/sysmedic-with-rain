@@ -1,6 +1,6 @@
 #!/bin/bash
 # sysmedic-with-rain [--status LINE]... -- COMMAND [ARGS]
-# Play the green text rain while COMMAND runs, then clear it and show what the command printed. The rain then waits for a key press
+# Play the blue text rain while COMMAND runs, then clear it and show what the command printed. The rain then waits for a key press
 # ("Press any key to continue"), so it cannot flash past; a key before that is ignored. Without a terminal, a rain program, or with /etc/sysmedic/no-rain, it just runs COMMAND.
 RAIN=${SYSMEDIC_RAIN:-/usr/local/lib/sysmedic/rain.py}
 STATE=${SYSMEDIC_RAIN_STATE:-/run/sysmedic}

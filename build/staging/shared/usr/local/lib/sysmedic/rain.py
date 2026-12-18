@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""rain — SysMedic's green text rain (prototype), for idle and boot screens.
+"""rain — SysMedic's blue text rain, for idle and boot screens.
 
   rain.py [--status LINE]... [--seconds N] [--until-file FILE [--min N] [--hold]] [--calm] [--palette]
 
 With --until-file it plays until that file exists (at least --min seconds), for covering a job that takes a
-while; a key press stops it early. Draws falling green glyphs with the SYSMEDIC logo and your status lines in a clear box on top: the rain never runs
+while; a key press stops it early. Draws falling blue glyphs with the SYSMEDIC logo and your status lines in a clear box on top: the rain never runs
 behind text you need to read. Any key stops it. --calm slows it right down and thins it. Needs only Python; on the
-Linux console (16 colours) it remaps a few palette slots for the greens and puts them back on exit (--palette forces
+Linux console (16 colours) it remaps a few palette slots for the blues and puts them back on exit (--palette forces
 that on a terminal emulator too, which otherwise gets 24-bit colour).
 
 The engine (Rain) knows nothing about terminals: preview.py draws its frames to PNG so it can be reviewed without a screen.
@@ -24,10 +24,10 @@ import tty
 
 LOGO_ROWS = 3
 GLYPHS = "0123456789ABCDEFXZ:<>=+*#$%&"
-# Levels, dim to bright: 1 faint tail, 2 dark green, 3 green, 4 bright green, 5 head (near white);
-# in a frame 6 is status text, 7 the logo (bright green), 8 the logo highlight
-RGB = {1: (0, 64, 28), 2: (0, 120, 48), 3: (0, 190, 70), 4: (60, 255, 110), 5: (215, 255, 225)}
-# Console slots remapped for the rain (slot, level); the SysMedic Night palette's own greens are mint, not rain green
+# Levels, dim to bright: 1 faint tail, 2 dark, 3 mid, 4 bright, 5 head (near white);
+# in a frame 6 is status text, 7 the logo, 8 the logo highlight
+RGB = {1: (0, 40, 90), 2: (0, 90, 170), 3: (40, 150, 255), 4: (90, 200, 255), 5: (215, 240, 255)}
+# Console slots remapped for the rain (slot, level); remap to blue shades for the rain
 SLOTS = {1: 8, 2: 2, 3: 10, 4: 12, 5: 15}   # 16-colour fallback: only 5 usable levels, bright ones use bold-less slots
 
 
