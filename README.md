@@ -53,7 +53,7 @@ lsblk -o NAME,MODEL,SERIAL,SIZE,TRAN,TYPE,MOUNTPOINT
 ./sysmedic-deploy --stick /dev/sdX   # replace /dev/sdX with the confirmed USB stick
 ```
 
-`sysmedic-deploy --stick` checks it is a USB disk, writes, and verifies byte-for-byte; it can take ~20 minutes on USB 2.0. For Stick Lite and caddy builds, troubleshooting, and full detail, see **[docs/BUILDING.md](docs/BUILDING.md)**.
+`sysmedic-deploy --stick` checks it is a USB disk, writes, and verifies byte-for-byte; it can take ~20 minutes on USB 2.0. One-page guide: **[docs/BUILD-YOUR-OWN-STICK.md](docs/BUILD-YOUR-OWN-STICK.md)**. Full details (Stick Lite/caddy/troubleshooting): **[docs/BUILDING.md](docs/BUILDING.md)**.
 
 New here and just want to help? Booting SysMedic on a real machine and reporting the result – pass or fail – is the most useful thing you can do. See [Reporting hardware results](#reporting-hardware-results).
 
@@ -117,6 +117,7 @@ Step by step: **[docs/FIELD-GUIDE.md](docs/FIELD-GUIDE.md)**. On the drive itsel
 | [AI-ASSISTANTS](docs/AI-ASSISTANTS.md) | Cloud and offline AI, approvals, models, limits |
 | [STICK-LITE](docs/STICK-LITE.md) | **Stick Lite**: a cloud-AI-only edition for 4 GB sticks (about 1 GB image) |
 | [EXCHANGE](docs/EXCHANGE.md) | The Windows-readable exchange partition, the evidence collector, encrypted portable snapshots |
+| [BUILD YOUR OWN STICK](docs/BUILD-YOUR-OWN-STICK.md) | One-page guide: build locally and write to USB safely (with wipe warnings) |
 | [BUILDING](docs/BUILDING.md) | **Build a stick, Stick Lite or caddy from scratch** (Ubuntu ISO → SysMedic), test in QEMU |
 | [RELEASING](docs/RELEASING.md) | The release gates: tests, boot checks, real hardware, signing, publishing, rollback |
 | [HARDWARE-MATRIX](docs/HARDWARE-MATRIX.md) | What has actually been tested, on which firmware and storage, and what failed |
