@@ -96,15 +96,30 @@ def clock():
     return {"text": time.strftime("%a %d %b %H:%M"), "tooltip": time.strftime("%A %d %B %Y %H:%M:%S %Z"), "class": "ok"}
 
 
+def remote_test():
+    try:
+        env = dict(os.environ, SYSMEDIC_REMOTE="1")  # never ask for or print the VNC password
+        p = subprocess.run(["/usr/local/sbin/sysmedic-remote-test", "status", "--json"],
+                           capture_output=True, text=True, env=env, timeout=5)
+        st = json.loads(p.stdout or "{}")
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        st = {}
+    if not st.get("on"):
+        return {"text": "REMOTE off", "tooltip": "Remote test session is off; enable it at the laptop with menu E", "class": "ok"}
+    return {"text": f"REMOTE {st.get('minutes_left', 0)}m",
+            "tooltip": f"Remote test session on until {st.get('expires', '?')}; stop it at the laptop with menu E",
+            "class": "warning"}
+
+
 def plain():
-    b = battery(); v = vault(); l = locks(); u = uptime(); c = clock()
+    b = battery(); v = vault(); l = locks(); u = uptime(); c = clock(); r = remote_test()
     # plain text for swaybar
-    return f"{l['text']}  |  {v['text']}  |  {b['text']}  |  {u['text']}  |  {c['text']}  |  {c['tooltip']}"
+    return f"{l['text']}  |  {v['text']}  |  {b['text']}  |  {r['text']}  |  {u['text']}  |  {c['text']}  |  {c['tooltip']}"
 
 
 def main():
     cmd = sys.argv[1] if len(sys.argv) > 1 else "all"
-    fns = {"battery": battery, "vault": vault, "locks": locks, "uptime": uptime, "clock": clock}
+    fns = {"battery": battery, "vault": vault, "locks": locks, "uptime": uptime, "clock": clock, "remote": remote_test}
     if cmd == "all":
         print(json.dumps({k: v() for k, v in fns.items()}))
     elif cmd == "swaybar":

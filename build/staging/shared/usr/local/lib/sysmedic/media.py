@@ -601,39 +601,50 @@ def _pick_camera(device):
     return cams[0]
 
 
-def cmd_webcam(args):
+def cmd_webcam(args, out=None, renderer=None, stop_check=None):
+    """Run the webcam test.
+
+    `out` receives every line (the desktop window mirrors it); `renderer` receives decoded frames
+    instead of writing them to the console framebuffer; `stop_check` lets a window's Close button
+    stop the capture early. The CLI path is unchanged when none is given.
+    """
+    out = out or print
     ui = UI()
     try:
         cams = list_cameras()
         if args.list:
-            print(ui.banner("Cameras", "V4L2 capture devices on this machine"))
+            out(ui.banner("Cameras", "V4L2 capture devices on this machine"))
             if not cams:
-                print(ui.item("warning", "No V4L2 capture camera found.",
+                out(ui.item("warning", "No V4L2 capture camera found.",
                               "Check the privacy shutter/switch, then `lsusb` and `dmesg | grep -i uvc`."))
                 return 1
             for c in cams:
-                print(ui.item("info", f"{c['device']}  {c['card']}",
+                out(ui.item("info", f"{c['device']}  {c['card']}",
                               f"{c['driver']} · {c['bus']} · {', '.join(c['formats']) or 'formats not listed'}"))
             return 0
         cam = _pick_camera(args.device)
         spec = configure_camera(cam["device"], args.width, args.height, args.format)
         if not HAVE_PIL:
             raise MediaError("python3-pil (Pillow) is needed to decode the camera picture")
-        preview_requested = not args.no_preview
+        preview_requested = not getattr(args, "no_preview", False)
         preview = preview_requested
         fb = None
-        if preview:
+        if preview and renderer is None:
             try:
                 fb = Framebuffer.open_default()
             except MediaError as e:
-                print(ui.item("warning", "Cannot show the picture on this console.", str(e)))
-                print("  The camera will still be captured; use --no-preview on a headless machine.")
+                out(ui.item("warning", "Cannot show the picture on this console.", str(e)))
+                out("  The camera will still be captured; use --no-preview on a headless machine.")
                 preview = False
-        print(ui.banner("Webcam", f"{cam['card']} · {cam['device']} · {spec['fourcc']} {spec['width']}x{spec['height']}"))
-        if preview and fb:
-            print(f"  Live picture on the laptop's screen; q or Esc stops it. {args.seconds:g} s maximum.")
+        if renderer is not None:
+            preview = True                      # the GTK window is this test's screen
+        out(ui.banner("Webcam", f"{cam['card']} · {cam['device']} · {spec['fourcc']} {spec['width']}x{spec['height']}"))
+        if preview and renderer is not None:
+            out(f"  Live picture in the SysMedic window; q/Esc or Close stops it. {args.seconds:g} s maximum.")
+        elif preview and fb:
+            out(f"  Live picture on the laptop's screen; q or Esc stops it. {args.seconds:g} s maximum.")
         else:
-            print(f"  Capturing {args.seconds:g} s (no on-screen preview).")
+            out(f"  Capturing {args.seconds:g} s (no on-screen preview).")
         seconds = max(1.0, min(float(args.seconds), 300.0))
         started = time.monotonic()
         deadline = started + seconds
@@ -647,7 +658,7 @@ def cmd_webcam(args):
         snapshot_path = None
         if args.snapshot is not None:
             snapshot_path = args.snapshot or str(session_dir() / f"webcam-{time.strftime('%Y%m%d-%H%M%S')}.jpg")
-        keys = KeyStop() if preview else None
+        keys = KeyStop() if preview and renderer is None else None
         stopped_by_key = False
         stream = CameraStream(spec)
         try:
@@ -656,7 +667,7 @@ def cmd_webcam(args):
                     now = time.monotonic()
                     if now >= deadline:
                         break
-                    if keys is not None and keys.stop():
+                    if (keys is not None and keys.stop()) or (stop_check is not None and stop_check()):
                         stopped_by_key = True
                         break
                     try:
@@ -664,7 +675,7 @@ def cmd_webcam(args):
                     except MediaError as e:
                         decode_errors += 1
                         if decode_errors == 1:
-                            print(f"  {e}")
+                            out(f"  {e}")
                         continue
                     frames += 1
                     # Brightness on a thumbnail is cheap and catches a covered lens or black frames.
@@ -680,56 +691,61 @@ def cmd_webcam(args):
                         dark_frames += 1
                     if snapshot is None and snapshot_path:
                         snapshot = image.copy()
-                    if fb and preview and now - last_render >= 1.0 / max(1.0, args.preview_fps):
-                        label = f"CraicKen.com SysMedic · Live webcam · {spec['width']}x{spec['height']} · {frames} frames · q to stop"
-                        fb.show(compose_preview(image, fb.width, fb.height, label))
+                    if preview and now - last_render >= 1.0 / max(1.0, args.preview_fps):
+                        label = f"CraicKen.com SysMedic · Live webcam · {spec['width']}x{spec['height']} · {frames} frames"
+                        if renderer is not None:
+                            renderer.show(image, label)
+                        elif fb:
+                            fb.show(compose_preview(image, fb.width, fb.height, label + " · q to stop"))
                         last_render = now
         finally:
             stream.close()
             if keys is not None:
                 keys.close()
-            if fb:
+            if renderer is not None:
+                renderer.clear()
+            elif fb:
                 fb.clear()
                 fb.close()
                 _restore_console()
         elapsed = max(0.001, time.monotonic() - started)
         fps = frames / elapsed if frames else 0.0
         if stopped_by_key:
-            print("  Stopped at the keyboard.")
+            out("  Stopped at the keyboard.")
         if frames == 0:
-            print(ui.item("fail", "The camera produced no pictures.",
+            out(ui.item("fail", "The camera produced no pictures.",
                           (stream.stderr_text.splitlines()[-1] if stream.stderr_text else "v4l2-ctl returned no frames.")))
             record(f"webcam {cam['device']}: no frames")
             return 1
         avg = total_brightness / frames
-        print(ui.item("ok" if dark_frames < frames else "warning",
+        out(ui.item("ok" if dark_frames < frames else "warning",
                       f"{frames} frames in {elapsed:.1f} s ({fps:.1f} fps) · average brightness {avg:.0f}/255"))
         if decode_errors:
-            print(ui.item("warning", f"{decode_errors} frame(s) could not be decoded."))
+            out(ui.item("warning", f"{decode_errors} frame(s) could not be decoded."))
         if dark_frames >= frames:
-            print(ui.item("warning", "Every frame was black.",
+            out(ui.item("warning", "Every frame was black.",
                           "A privacy shutter, a lens cover or a camera driver problem can do this."))
         elif dark_frames > frames * 0.9:
-            print(ui.item("warning", f"{dark_frames} of {frames} frames were nearly black."))
+            out(ui.item("warning", f"{dark_frames} of {frames} frames were nearly black."))
         if snapshot_path and snapshot is not None:
             try:
                 Path(snapshot_path).parent.mkdir(parents=True, exist_ok=True)
                 snapshot.save(snapshot_path, "JPEG", quality=92)
-                print(f"  Snapshot: {snapshot_path}")
+                out(f"  Snapshot: {snapshot_path}")
             except OSError as e:
-                print(ui.item("warning", f"Could not save the snapshot: {e}"))
+                out(ui.item("warning", f"Could not save the snapshot: {e}"))
         record(f"webcam {cam['device']} {spec['fourcc']} {spec['width']}x{spec['height']}: "
                f"{frames} frames, {fps:.1f} fps, average brightness {avg:.0f}/255, {dark_frames} dark")
         if not preview:
             if preview_requested:
-                print(ui.item("fail", "The camera was captured, but the live picture could not be shown on this console."))
+                out(ui.item("fail", "The camera was captured, but the live picture could not be shown on this console."))
                 return 2
             return 0
         if dark_frames >= frames:
             return 2
         return 0
     except MediaError as e:
-        print(ui.item("fail", str(e)))
+        out(ui.item("fail", str(e)))
         record(f"webcam failed: {e}")
         return 1
 
@@ -1014,6 +1030,7 @@ def build_parser(cmd):
         p.add_argument("--snapshot", nargs="?", const="", default=None, metavar="PATH",
                        help="save one JPEG (default: in this visit's session folder); off unless given")
         p.add_argument("--preview-fps", type=float, default=15, help="screen refresh rate (default 15)")
+        p.add_argument("--window", action="store_true", help="show the picture and all output in a desktop window")
     elif cmd == "microphone":
         p.add_argument("--seconds", type=float, default=5, help="recording length (default 5)")
         p.add_argument("--device", default="", help="ALSA capture device (default: the system default)")
@@ -1042,6 +1059,12 @@ def main(args=None):
         return 2
     if cmd == "menu":
         return menu()
+    if cmd == "webcam" and "--window" in rest:
+        helper = _tool("sysmedic-webcam-window")
+        if not os.path.exists(helper):
+            print("sysmedic-media: sysmedic-webcam-window is missing; rebuild the drive with sysmedic-deploy.", file=sys.stderr)
+            return 2
+        return subprocess.call([helper] + rest)
     parser = build_parser(cmd)
     ns = parser.parse_args(rest)
     return {"info": cmd_info, "webcam": cmd_webcam, "microphone": cmd_microphone, "speakers": cmd_speakers,

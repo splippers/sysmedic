@@ -46,7 +46,7 @@ READ_ONLY = re.compile(r"""^\s*(lsblk|blkid|findmnt|df|du|free|uname|uptime|lscp
     |nmcli\s+(-\w+\s+)*(dev|device|con|connection|general|radio)\s*(status|show|list|wifi\s+list)?\s*$|iw\s+(dev|list|phy)|iwconfig|ethtool(?!\s+-[sKAGLE])
     |ss|netstat|arp|arp-scan|nmap|curl\s+(-\w+\s+)*-[sIL]*I|speedtest-cli|iperf3\s+-c
     |smartctl\s+(-[aHiAxlc]|--(all|health|info|xall))|nvme\s+(list|smart-log|id-ctrl)|hdparm\s+-I|sensors|journalctl|dmesg
-    |sysmedic-hwtest\s+(report|battery|inventory|ram-modules|firmware)\s*$|sysmedic-gfx\s+(info|video|gpus)\s*$|sysmedic-update\s+(check|status)\s*$|sysmedic-tests\s+(list|status|log|disks|gpus|wait|watch)\b|upower\s+(-e|-i\s+\S+|--dump)|acpi(\s+-\w+)*\s*$|sensors(\s+-\w+)*\s*$|inxi(\s+-[\w]+)*\s*$
+    |sysmedic-hwtest\s+(report|battery|inventory|ram-modules|firmware)\s*$|sysmedic-gfx\s+(info|video|gpus)\s*$|sysmedic-update\s+(check|status)\s*$|sysmedic-tests\s+(list|status|log|disks|gpus|wait|watch|stop)\b|sysmedic-tests\s+start\s+\S+|sysmedic-media\s+(info|webcam(\s+--list|\s+--window(\s+--seconds\s+[\d.]+)?))\s*$|sysmedic-remote-test\s+(status|url)\b|upower\s+(-e|-i\s+\S+|--dump)|acpi(\s+-\w+)*\s*$|sensors(\s+-\w+)*\s*$|inxi(\s+-[\w]+)*\s*$
     |cat\s+/(proc|sys|run/sysmedic|etc)/|ls|stat|file|head|tail|wc|grep|sysmedic-clock(\s+(--json|help))?\s*$|sysmedic-du(\s+(/[\w./-]+|--json|--depth\s+\d+))*\s*$|sysmedic-(scan|win\s+(info|crashes|events|autoruns|evtx|registry|cbs|checkup|etl|reg|bcd)|guard\s+status|raid(\s+status)?\s*$|hotspot(\s+(status|plan))?\s*$|net)
     |efibootmgr\s*(-v)?\s*$|sfdisk\s+(-d|-l)|fdisk\s+-l|dumpe2fs\s+-h|ntfsinfo|mount\s+-o\s+ro\b|systemctl\s+(status|is-active|list-units))\b""", re.X)
 SHELL_META_WRITE = re.compile(r"(>|\btee\b|;\s*(rm|dd|mkfs)|\|\s*(sh|bash)\b|`|\$\()")
@@ -295,8 +295,10 @@ FORBIDDEN = [
                 r"\bmokutil\b(?![^|;&]*--(sb-state|list-enrolled|list-new|list-delete|pk|kek|db|dbx|test-key|help)\b)|\befivar\b[^|;&]*\s(-w|--write)"),
      "Refused: firmware, UEFI variables, boot entries and Secure Boot keys are the engineer's (BIOS setup, F2). "
      "You may read them: sysmedic-tests start firmware."),
-    (re.compile(r"\bsysmedic-remote-ai\b|\bsysmedic-confirm\b|/run/sysmedic/confirm|remote-ai\.on|\bttyd\b|\btmux\b|SYSMEDIC_CONFIRMED"),
-     "Refused: remote AI and on-device confirmation are the engineer's (menu R); you can't change or bypass them."),
+    (re.compile(r"\bsysmedic-remote-ai\b|\bsysmedic-remote-test(?!\s+(status|url)\b)|\bsysmedic-confirm\b|/run/sysmedic/confirm|"
+                r"remote-(ai|test)\.on|\bttyd\b|\btmux\b|\bwayvnc\b|SYSMEDIC_CONFIRMED|SYSMEDIC_REMOTE"),
+     "Refused: remote AI, remote test sessions and on-device confirmation are the engineer's (menu R/E); "
+     "you can't change, extend or bypass them. You may read their status."),
     (re.compile(r"\bsysmedic-update\s+(apply|rollback)\b|\bsysmedic-deploy\b"),
      "Refused: updating SysMedic is the engineer's (menu U). You may run sysmedic-update check."),
     (re.compile(r"\bsysmedic-consent\b|/run/sysmedic/consent|redact\.json|\bsysmedic-redact\s+--(show|learn)"),

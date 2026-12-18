@@ -1,6 +1,8 @@
 <?xml version="1.0"?>
 <!-- SysMedic desktop (labwc). Shortcuts: Super+Return terminal · Super+Space launcher · Super+C Control Centre
-     · Super+A AI assistant · Super+E files · Super+M the SysMedic menu (same as right-click on the desktop) · Super+Q close a window · Alt+Tab switch -->
+     · Super+A AI assistant · Super+E files · Super+M the full-screen Rescue Menu · Super+V vault window
+     · Super+T remote test session (enable/stop here) · Super+W webcam window
+     · Super+Q close a window · Alt+Tab switch; right-click/Super+F10 opens the window menu -->
 <labwc_config>
   <core><gap>6</gap></core>
   <theme>
@@ -19,7 +21,11 @@
     <keybind key="W-a"><action name="Execute" command="foot --title 'SysMedic AI assistant' sysmedic-ai-launch" /></keybind>
     <keybind key="W-e"><action name="Execute" command="thunar /" /></keybind>
     <keybind key="W-Up"><action name="ToggleMaximize" /></keybind>
-    <keybind key="W-m"><action name="ShowMenu" menu="root-menu" /></keybind>
+    <keybind key="W-m"><action name="Execute" command="/usr/local/bin/sysmedic-menu-desktop" /></keybind>
+    <keybind key="W-v"><action name="Execute" command="/usr/local/bin/sysmedic-greeter" /></keybind>
+    <keybind key="W-t"><action name="Execute" command="foot --hold --title 'SysMedic remote test' /bin/bash -lc '/usr/local/sbin/sysmedic-remote-test status; echo; echo Enable here: sysmedic-remote-test on --minutes 30; echo Stop here: sysmedic-remote-test off; echo; exec bash'" /></keybind>
+    <keybind key="W-w"><action name="Execute" command="/usr/local/bin/sysmedic-webcam-window --seconds 30" /></keybind>
+    <keybind key="W-F10"><action name="ShowMenu" menu="root-menu" /></keybind>
     <keybind key="W-q"><action name="Close" /></keybind>
   </keyboard>
   <mouse><default /></mouse>

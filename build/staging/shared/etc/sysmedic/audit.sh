@@ -17,12 +17,13 @@ if [ -n "${SYSMEDIC_AI:-}" ] && [ -n "${BASH_EXECUTION_STRING:-}" ] && [ -z "$_s
         >> "$(_sysmedic_audit_file)" 2>/dev/null
 fi
 
-# Remote AI is on: anything the AI runs that isn't read-only waits for a keypress on the device itself
-# (console 12, sysmedic-confirm). Children of a confirmed command (e.g. a test's own shell) don't ask again.
-if [ -n "${SYSMEDIC_AI:-}" ] && [ -n "${BASH_EXECUTION_STRING:-}" ] && [ -e /run/sysmedic/remote-ai.on ] \
+# Remote AI or a remote test session is on: anything that isn't read-only waits for a keypress on the
+# device itself (console 12, sysmedic-confirm). Children of a confirmed command don't ask again.
+if [ -n "${SYSMEDIC_AI:-}" ] && [ -n "${BASH_EXECUTION_STRING:-}" ] \
+        && { [ -e /run/sysmedic/remote-ai.on ] || [ -e /run/sysmedic/remote-test.on ]; } \
         && [ -z "${SYSMEDIC_CONFIRMED:-}" ]; then
     if ! /usr/local/bin/sysmedic-ask --is-read-only "$BASH_EXECUTION_STRING" >/dev/null 2>&1; then
-        if /usr/local/sbin/sysmedic-confirm --who "AI ($SYSMEDIC_AI) while remote AI is on" --what "$BASH_EXECUTION_STRING"; then
+        if /usr/local/sbin/sysmedic-confirm --who "remote session ($SYSMEDIC_AI)" --what "$BASH_EXECUTION_STRING"; then
             export SYSMEDIC_CONFIRMED=1
         else
             exit 126

@@ -4,14 +4,16 @@
   sysmedic-media                 menu
   sysmedic-media info            cameras, microphones, speakers, displays and video decode
   sysmedic-media webcam          live camera picture on the laptop's screen; q or Esc stops
+  sysmedic-media webcam --window same test in a desktop window with its result text visible
   sysmedic-media microphone      record a few seconds, show the level, play it back
   sysmedic-media speakers        the Beethoven speaker programme
   sysmedic-media screen          full-screen colour patterns
   sysmedic-media video           hardware video decode formats
   sysmedic-media all             camera, microphone, speakers, video and screen, about 4 minutes
 
-The camera picture is drawn on the Linux console framebuffer (no desktop needed). It uses the
-standard V4L2 camera interface through v4l2-ctl and decodes MJPEG, YUYV and NV12 with Pillow.
+The camera picture is drawn on the Linux console framebuffer (no desktop needed), or in a GTK
+window with --window so all output stays on the primary desktop. It uses the standard V4L2 camera
+interface through v4l2-ctl and decodes MJPEG, YUYV and NV12 with Pillow.
 """
 import os
 import sys

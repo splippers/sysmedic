@@ -1,0 +1,43 @@
+#!/bin/bash
+# sysmedic-remote-test-shell — the shell behind the remote test terminal.
+# Only reachable while the engineer enabled the session at the laptop. Every command is audited by
+# BASH_ENV=/etc/sysmedic/audit.sh; read-only test commands run, anything that changes the machine
+# waits for the engineer to press a key on the laptop's own confirmation console (tty12).
+[ -e /run/sysmedic/remote-test.on ] || { echo "Remote test session is off (the engineer enables it at the laptop)."; sleep 5; exit 1; }
+export SYSMEDIC_AI=remote-test SYSMEDIC_REMOTE=1 BASH_ENV=/etc/sysmedic/audit.sh NO_COLOR=1
+clear 2>/dev/null || true
+cat <<'EOF'
+  CraicKen.com SysMedic — remote test terminal
+
+  Read-only tests run straight away. Anything that changes this machine waits for a key press on
+  the laptop's own confirmation console (Ctrl+Alt+F12). Type `help` for the test commands.
+  `status` shows the session; `url` prints the links; `exit` closes this terminal.
+EOF
+history -r 2>/dev/null || true
+while true; do
+    printf '\n\033[1;36mCraicKen.com SysMedic\033[0m remote-test> '
+    IFS= read -r line || exit 0
+    [ -z "$line" ] && continue
+    case "$line" in
+        exit|quit|logout) exit 0 ;;
+        clear) clear; continue ;;
+        help)
+            cat <<'EOF'
+  Tests (read-only, no confirmation):
+    sysmedic-tests list | start TEST | status | log TEST | watch TEST | wait TEST | stop TEST
+    sysmedic-tests disks | gpus
+    sysmedic-scan                      full read-only triage scan
+    sysmedic-gfx info | video | gpus   graphics information
+    sysmedic-hwtest report | battery | inventory | ram-modules | firmware
+    sysmedic-media info | webcam --list | webcam --window --seconds 30
+  Remote session:
+    status  · url  · clear  · exit
+  Anything else is audited and, if it would change the machine, confirmed on the laptop.
+EOF
+            continue ;;
+        status) /usr/local/sbin/sysmedic-remote-test status; continue ;;
+        url) /usr/local/sbin/sysmedic-remote-test url; continue ;;
+        *) printf '%s [remote-test] %s\n' "$(date -Is)" "$line" >> /run/sysmedic/remote-test/shell.log 2>/dev/null || true ;;
+    esac
+    bash -c "$line" 2>&1
+done

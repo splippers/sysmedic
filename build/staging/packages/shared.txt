@@ -20,5 +20,7 @@ linux-tools-generic-hwe-24.04 fio e2fsprogs f3 hdparm sdparm sg3-utils lsscsi bo
 glmark2-es2-drm mesa-utils vulkan-tools mesa-vulkan-drivers intel-gpu-tools radeontop nvtop
 # On-screen graphics tests (sysmedic-gfx): sway + foot for the benchmark and telemetry panel, OpenGL/Vulkan benchmarks, video decode
 ttyd tmux sway foot seatd vkmark glmark2-es2-wayland kmscube vainfo intel-media-va-driver mesa-va-drivers
+# Desktop windows (greeter, QR, webcam window, Control Centre) and opt-in remote test VNC
+wayvnc python3-gi gir1.2-gtk-3.0 gir1.2-gdkpixbuf-2.0 gir1.2-webkit2-4.1
 upower acpi evtest libinput-tools alsa-utils v4l-utils python3-pil bluez usbutils pciutils dmidecode lshw hwinfo inxi
 edid-decode read-edid fwupd powertop sysstat iotop-c

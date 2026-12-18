@@ -95,10 +95,11 @@ Full list: **[docs/CAPABILITIES.md](docs/CAPABILITIES.md)**
 ## Quick start (field)
 
 1. **Power off** the machine. Plug in SysMedic (the caddy into a **USB 3 / SS port**). Boot from it (F12 / Esc / Option).
-2. Read the **triage scan**. Answer the cloud-AI consent question. Press Enter to start the assistant.
-3. **Console 2** (`Alt+F2`) is your engineer console. Unlock partitions, BitLocker and repairs happen here. Its banner lists the BitLocker volumes found, with the exact command to type.
-4. `menu` opens the rescue menu: Wi-Fi (2), triage (4), Windows tools (6), unlock/lock (11/12), job report (13), phone dashboard (14), hardware tests (16).
-5. Finish with `sysmedic-lock`, the **job report** (menu 3), and a clean shutdown.
+2. With the graphical desktop, the **Rescue Menu fills the screen**—it is the first window, not a plain terminal. Panel buttons and Super-key shortcuts open the vault, QR, Control Centre and tools. `Ctrl+Alt+F2` remains the engineer console; add `sysmedic.nogui` to the kernel command line (or create `/etc/sysmedic/nogui`) to boot straight to the console.
+3. Read the **triage scan**. Answer the cloud-AI consent question. Press Enter to start the assistant.
+4. **Console 2** (`Ctrl+Alt+F2`) is your engineer console. Unlock partitions, BitLocker and repairs happen here. Its banner lists the BitLocker volumes found, with the exact command to type.
+5. `menu` opens the rescue menu: Wi-Fi (2), triage (4), Windows tools (6), unlock/lock (11/12), job report (13), phone dashboard (14), hardware tests (16).
+6. Finish with `sysmedic-lock`, the **job report** (menu 3), and a clean shutdown.
 
 Step by step: **[docs/FIELD-GUIDE.md](docs/FIELD-GUIDE.md)**. On the drive itself: `sysmedic-help`. New to SysMedic? Run `sysmedic-learn` (menu **T**) for short guided lessons.
 
@@ -115,6 +116,7 @@ Step by step: **[docs/FIELD-GUIDE.md](docs/FIELD-GUIDE.md)**. On the drive itsel
 | [HARDWARE-TESTING](docs/HARDWARE-TESTING.md) | `sysmedic-hwtest` and the tools behind it; reading results |
 | [NETWORK](docs/NETWORK.md) | Network toolkit, Wi-Fi, DNS fallback |
 | [AI-ASSISTANTS](docs/AI-ASSISTANTS.md) | Cloud and offline AI, approvals, models, limits |
+| [REMOTE-TESTING](docs/REMOTE-TESTING.md) | Short, opt-in remote test sessions; on-device enable, private links, VNC and webcam window |
 | [STICK-LITE](docs/STICK-LITE.md) | **Stick Lite**: a cloud-AI-only edition for 4 GB sticks (about 1 GB image) |
 | [EXCHANGE](docs/EXCHANGE.md) | The Windows-readable exchange partition, the evidence collector, encrypted portable snapshots |
 | [BUILD YOUR OWN STICK](docs/BUILD-YOUR-OWN-STICK.md) | One-page guide: build locally and write to USB safely (with wipe warnings) |

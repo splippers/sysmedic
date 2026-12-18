@@ -1,0 +1,314 @@
+#!/usr/bin/env python3
+"""sysmedic-remote-test — let an engineer drive THIS laptop remotely, for testing only.
+
+  sysmedic-remote-test on [--minutes N]   enable a remote session at the device (default 30, max 240)
+  sysmedic-remote-test off                stop it, immediately
+  sysmedic-remote-test status [--json]    on/off, links, expiry (JSON omits the VNC password)
+  sysmedic-remote-test url                the links and QR to give the remote engineer
+  sysmedic-remote-test watchdog          internal expiry helper
+
+Nothing starts automatically: `on` must be typed on this machine. The remote side can't enable,
+extend or stop it, and neither AI can. Two services are opened for the length of the session:
+
+  * an HTTPS web terminal on 8445 with a random path, running sysmedic-remote-test-shell
+  * Wayland VNC on 5900 with TLS and a random password, if the GUI desktop is running
+
+Test commands are read-only; anything that would change the machine still waits for a keypress on
+this laptop's own confirmation console (tty12). The session expires by itself and is audited.
+"""
+import json
+import os
+import secrets
+import signal
+import subprocess
+import sys
+import time
+
+sys.path.insert(0, "/usr/local/lib/sysmedic")
+import blweb  # noqa: E402
+
+D = "/run/sysmedic/remote-test"
+FLAG = "/run/sysmedic/remote-test.on"
+STATE = f"{D}/state.json"
+TERMINAL_PORT = 8445
+VNC_PORT = 5900
+DEFAULT_MINUTES = 30
+MAX_MINUTES = 240
+THEME = json.dumps({"background": "#070b14", "foreground": "#c5d1e6", "cursor": "#22d3ee", "selectionBackground": "#1b2840",
+                    "black": "#070b14", "red": "#f25f5c", "green": "#3ddc97", "yellow": "#f6c453", "blue": "#3a86ff",
+                    "magenta": "#b388ff", "cyan": "#22d3ee", "white": "#c5d1e6", "brightBlack": "#6b7a93",
+                    "brightRed": "#ff7a7a", "brightGreen": "#5cf2b1", "brightYellow": "#ffd86b", "brightBlue": "#6aa8ff",
+                    "brightMagenta": "#cfb2ff", "brightCyan": "#67e8f9", "brightWhite": "#f2f6ff"})
+
+
+def audit(msg):
+    try:
+        d = os.path.realpath("/run/sysmedic/latest")
+        with open(os.path.join(d if os.path.isdir(d) else "/run/sysmedic", "audit.log"), "a") as f:
+            f.write(f"{time.strftime('%Y-%m-%dT%H:%M:%S')} [remote-test] {msg}\n")
+    except OSError:
+        pass
+
+
+def load():
+    try:
+        st = json.load(open(STATE))
+    except (OSError, ValueError):
+        return {}
+    return st
+
+
+def save(st):
+    os.makedirs(D, mode=0o700, exist_ok=True)
+    os.chmod(D, 0o700)
+    tmp = STATE + ".tmp"
+    with open(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f:
+        json.dump(st, f)
+    os.replace(tmp, STATE)
+    os.chmod(STATE, 0o600)
+
+
+def alive(pid):
+    try:
+        pid = int(pid)
+        os.kill(pid, 0)
+        return True
+    except (TypeError, ValueError, ProcessLookupError, PermissionError):
+        return False
+
+
+def wayland_display():
+    """The Wayland socket the desktop is actually using (labwc or sway)."""
+    if os.environ.get("WAYLAND_DISPLAY") and os.path.exists(f"/run/user/0/{os.environ['WAYLAND_DISPLAY']}"):
+        return os.environ["WAYLAND_DISPLAY"]
+    socks = []
+    for name in os.listdir("/run/user/0") if os.path.isdir("/run/user/0") else []:
+        if name.startswith("wayland-") and os.path.islink(f"/run/user/0/{name}"):
+            socks.append(name)
+    return sorted(socks)[-1] if socks else ""
+
+
+def addresses():
+    ips = blweb.lan_addresses()
+    if "10.42.0.1" not in ips:
+        ips.append("10.42.0.1")
+    return ips or ["127.0.0.1"]
+
+
+def make_cert(ips):
+    san = ",".join(f"IP:{ip}" for ip in dict.fromkeys(ips + ["127.0.0.1"]))
+    subprocess.run(["openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256", "-nodes", "-days", "1",
+                    "-subj", "/CN=CraicKen.com SysMedic remote test", "-addext", f"subjectAltName={san}",
+                    "-keyout", f"{D}/key.pem", "-out", f"{D}/cert.pem"], check=True, capture_output=True)
+    subprocess.run(["openssl", "genrsa", "-out", f"{D}/rsa.key", "2048"], check=True, capture_output=True)
+    for f in ("key.pem", "rsa.key"):
+        os.chmod(f"{D}/{f}", 0o600)
+    return subprocess.run(["openssl", "x509", "-in", f"{D}/cert.pem", "-noout", "-fingerprint", "-sha256"],
+                          capture_output=True, text=True).stdout.strip().split("=", 1)[-1]
+
+
+def start_process(argv, key, env=None, log=None):
+    path = log or f"{D}/{key}.log"
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+    p = subprocess.Popen(argv, stdout=fd, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
+                         env=env, start_new_session=True, cwd="/")
+    os.close(fd)
+    return p.pid
+
+
+def on(minutes=DEFAULT_MINUTES):
+    if os.environ.get("SYSMEDIC_AI") or os.environ.get("SYSMEDIC_REMOTE"):
+        sys.exit("Refused: a remote session can only be enabled by the engineer at the laptop.")
+    if os.geteuid() != 0:
+        sys.exit("Run as root.")
+    if not 1 <= minutes <= MAX_MINUTES:
+        sys.exit(f"minutes must be 1–{MAX_MINUTES}")
+    st = load()
+    if os.path.exists(FLAG) and alive(st.get("pid")) and time.time() < st.get("expires", 0):
+        print("The remote test session is already on. Run: sysmedic-remote-test status")
+        return 0
+    if st.get("pid") and alive(st["pid"]):
+        off(silent=True)
+    for tool in ("ttyd", "openssl", "qrencode"):
+        if not subprocess.run(["sh", "-c", f"command -v {tool}"], capture_output=True).returncode == 0:
+            sys.exit(f"{tool} is missing; rebuild the drive with sysmedic-deploy.")
+
+    if subprocess.run(["systemctl", "is-active", "--quiet", "sysmedic-confirm"]).returncode != 0:
+        subprocess.run(["systemctl", "start", "sysmedic-confirm"])
+        time.sleep(1)
+
+    os.makedirs(D, mode=0o700, exist_ok=True)
+    os.chmod(D, 0o700)
+    ips = addresses()
+    fp = make_cert(ips)
+    secret = secrets.token_urlsafe(12)
+    password = secrets.token_urlsafe(12)
+    display = wayland_display()
+
+    term_pid = start_process([
+        "ttyd", "--port", str(TERMINAL_PORT), "--ssl", "--ssl-cert", f"{D}/cert.pem", "--ssl-key", f"{D}/key.pem",
+        "--base-path", f"/{secret}", "-d", "1", "--writable", "--max-clients", "4",
+        "-t", "fontSize=14", "-t", "fontFamily=DejaVu Sans Mono, Menlo, monospace", "-t", f"theme={THEME}",
+        "-t", "titleFixed=CraicKen.com SysMedic Remote Test", "/usr/local/bin/sysmedic-remote-test-shell"], "terminal")
+    time.sleep(1.5)
+    shown = open(f"{D}/terminal.log", errors="replace").read().replace(secret, "SECRET")
+    with open(f"{D}/terminal.log", "w") as f:
+        f.write(shown)
+    if not alive(term_pid):
+        print("The remote terminal didn't start:\n" + shown[-500:])
+        return 1
+
+    vnc_pid = 0
+    if display and subprocess.run(["sh", "-c", "command -v wayvnc"], capture_output=True).returncode == 0:
+        fd = os.open(f"{D}/wayvnc.conf", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w") as f:
+            f.write(f"address=0.0.0.0\nport={VNC_PORT}\nenable_auth=true\nusername=sysmedic\npassword={password}\n"
+                    f"certificate_file={D}/cert.pem\nprivate_key_file={D}/key.pem\nrsa_private_key_file={D}/rsa.key\n"
+                    "use_relative_paths=false\n")
+        env = dict(os.environ, XDG_RUNTIME_DIR="/run/user/0", WAYLAND_DISPLAY=display,
+                   LIBSEAT_BACKEND="builtin", WLR_RENDERER_ALLOW_SOFTWARE="1")
+        vnc_pid = start_process(["wayvnc", "-C", f"{D}/wayvnc.conf"], "vnc", env=env)
+        time.sleep(1)
+        if not alive(vnc_pid):
+            print("Wayland VNC didn't start (the terminal is still available):\n" + open(f"{D}/vnc.log").read()[-400:])
+
+    now = time.time()
+    st = {"pid": term_pid, "vnc_pid": vnc_pid, "port": TERMINAL_PORT, "vnc_port": VNC_PORT,
+          "path": f"/{secret}/", "password": password, "fingerprint": fp, "ips": ips,
+          "display": display, "started": now, "expires": now + minutes * 60, "minutes": minutes}
+    save(st)
+    open(FLAG, "w").write(time.strftime("%Y-%m-%dT%H:%M:%S"))
+    watch_pid = start_process(["/usr/local/sbin/sysmedic-remote-test", "watchdog"], "watchdog")
+    st["watch_pid"] = watch_pid
+    save(st)
+    audit(f"ON for {minutes} min (terminal {TERMINAL_PORT}, VNC {VNC_PORT if vnc_pid else 'off'}; writes still need console 12)")
+    print(f"Remote test session ON for {minutes} minutes (until {time.strftime('%H:%M', time.localtime(st['expires']))}).")
+    print("Give the remote engineer this terminal link (and the VNC password below if they need the desktop):")
+    url(show_password=True)
+    print("Anything that changes this machine still has to be confirmed here, on console 12.")
+    print("Stop any time with: sysmedic-remote-test off")
+    return 0
+
+
+def off(silent=False):
+    st = load()
+    for key in ("pid", "vnc_pid", "watch_pid"):
+        pid = st.get(key)
+        if not pid or int(pid) == os.getpid():
+            continue
+        try:
+            os.killpg(int(pid), signal.SIGTERM)
+        except (OSError, ValueError, TypeError):
+            pass
+    time.sleep(0.4)
+    for key in ("pid", "vnc_pid", "watch_pid"):
+        pid = st.get(key)
+        if not pid or int(pid) == os.getpid():
+            continue
+        try:
+            os.killpg(int(pid), signal.SIGKILL)
+        except (OSError, ValueError, TypeError):
+            pass
+    for f in (FLAG, STATE, f"{D}/wayvnc.conf"):
+        try:
+            os.unlink(f)
+        except OSError:
+            pass
+    if not silent:
+        audit("OFF")
+        print("Remote test session off.")
+    return 0
+
+
+def status_json(show_password=False):
+    st = load()
+    on_now = os.path.exists(FLAG) and alive(st.get("pid")) and time.time() < st.get("expires", 0)
+    if not on_now and os.path.exists(FLAG):
+        off(silent=True)
+    if not on_now:
+        return {"on": False}
+    left = max(0, int(st["expires"] - time.time()))
+    out = {"on": True, "port": st["port"], "path": st["path"], "fingerprint": st.get("fingerprint", "")[:23],
+           "vnc_on": alive(st.get("vnc_pid")), "vnc_port": st.get("vnc_port", VNC_PORT),
+           "expires": time.strftime("%H:%M", time.localtime(st["expires"])), "minutes_left": left // 60,
+           "ips": st.get("ips", []), "display": st.get("display", "")}
+    if show_password:
+        out["password"] = st.get("password", "")
+    return out
+
+
+def url(show_password=False):
+    st = status_json(show_password=show_password)
+    if not st["on"]:
+        print("Remote test session is off. Enable it at the laptop with: sysmedic-remote-test on")
+        return 1
+    for ip in st["ips"]:
+        link = f"https://{ip}:{st['port']}{st['path']}"
+        print("  terminal: " + link)
+        if st["vnc_on"]:
+            print(f"  desktop:  vnc://{ip}:{st['vnc_port']}  (username sysmedic)")
+    print("  certificate fingerprint (SHA256): " + st["fingerprint"])
+    if show_password and st["vnc_on"]:
+        print("  VNC password: " + st.get("password", ""))
+    first = f"https://{st['ips'][0]}:{st['port']}{st['path']}" if st["ips"] else ""
+    if first:
+        subprocess.run(["qrencode", "-t", "ANSIUTF8", "-m", "2", first])
+    return 0
+
+
+def watchdog():
+    while True:
+        st = load()
+        if not os.path.exists(FLAG) or not st:
+            return 0
+        left = st.get("expires", 0) - time.time()
+        if left <= 0:
+            audit("OFF automatically after the time limit")
+            off(silent=True)
+            return 0
+        time.sleep(min(30, left + 0.5))
+
+
+def main():
+    a = sys.argv[1:]
+    cmd = a[0] if a else "status"
+    if cmd != "watchdog" and os.geteuid() != 0:
+        sys.exit("Run as root.")
+    if cmd == "on":
+        minutes = DEFAULT_MINUTES
+        if "--minutes" in a:
+            try:
+                minutes = int(a[a.index("--minutes") + 1])
+            except (IndexError, ValueError):
+                sys.exit("usage: sysmedic-remote-test on [--minutes N]")
+        return on(minutes)
+    if cmd == "off":
+        if os.environ.get("SYSMEDIC_AI") or os.environ.get("SYSMEDIC_REMOTE"):
+            sys.exit("Refused: only the engineer at the laptop can stop a remote session.")
+        return off()
+    if cmd == "url":
+        return url(show_password=not bool(os.environ.get("SYSMEDIC_REMOTE")))
+    if cmd == "watchdog":
+        return watchdog()
+    if cmd == "status":
+        st = status_json(show_password=not bool(os.environ.get("SYSMEDIC_REMOTE")))
+        if "--json" in a:
+            st.pop("password", None)          # never put the VNC password on the dashboard/API
+            print(json.dumps(st))
+        elif not st["on"]:
+            print("Remote test session is off.")
+        else:
+            print(f"Remote test session ON · {st['minutes_left']} min left · until {st['expires']}")
+            print(f"  terminal https://{st['ips'][0] if st['ips'] else 'ADDRESS'}:{st['port']}{st['path']}")
+            if st["vnc_on"]:
+                print(f"  desktop  vnc://{st['ips'][0] if st['ips'] else 'ADDRESS'}:{st['vnc_port']}  user sysmedic")
+                if "password" in st:
+                    print("  password " + st["password"])
+            print("  fingerprint " + st["fingerprint"])
+        return 0
+    print(__doc__)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

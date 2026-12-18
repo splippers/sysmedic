@@ -15,7 +15,7 @@ while true; do
     python3 /usr/local/lib/sysmedic/menuview.py 2>/dev/null || {
         echo "  CraicKen.com SysMedic rescue menu (v${VERSION}): 1 AI · 2 Wi-Fi · 3 save logs · 4 scan · 5 Linux boot · 6 Windows · 7 macOS"
         echo "  8 backup · 9 shell · 10 reboot · 11 unlock · 12 protect · 13 report · 14 phone · 15 toolkit · 16 tests · 17 repair AI · 0 off"; }
-    keys="S, T, D, O, L, H, K, N, R, V"; command -v labwc >/dev/null && keys="$keys, G"; [ "$EDITION" = caddy ] && keys="$keys, U"
+    keys="S, T, D, O, L, H, K, N, R, E, V"; command -v labwc >/dev/null && keys="$keys, G"; [ "$EDITION" = caddy ] && keys="$keys, U"
     echo -ne "  ${CYAN}❯${NC} Choose a number${keys:+ or $keys}: "
     read choice
     echo ""
@@ -289,6 +289,25 @@ while true; do
                 ui_info "Every change either AI wants to make will need a keypress on THIS keyboard" "console 12 pops up with the exact command; a sniffed or stolen link can ask, never approve"
                 ask "Turn remote AI on? [y/N]" yn
                 [ "$yn" = y ] || [ "$yn" = Y ] && /usr/local/sbin/sysmedic-remote-ai on
+            fi
+            pause
+            ;;
+        e|E)
+            clear
+            if [ -e /run/sysmedic/remote-test.on ]; then
+                /usr/local/sbin/sysmedic-remote-test status
+                ui_info "Stop it here" "only the engineer at the laptop can stop a remote test session"
+                ask "Turn the remote test session off now? [y/N]" yn
+                [ "$yn" = y ] || [ "$yn" = Y ] && /usr/local/sbin/sysmedic-remote-test off
+            else
+                ui_banner "Remote test session" "let an engineer you trust drive THIS laptop: a terminal plus a view of the desktop"
+                ui_info "Enable here only" "the remote side and either AI cannot start, extend or stop this session"
+                ui_info "Still protected" "read-only tests run straight away; anything that changes the machine needs a key press on console 12"
+                ask "Turn it on for 30 minutes? [y/N]" yn
+                if [ "$yn" = y ] || [ "$yn" = Y ]; then
+                    /usr/local/sbin/sysmedic-remote-test on
+                    ui_info "Share privately" "give the link and password through a private channel you choose; never in chat"
+                fi
             fi
             pause
             ;;

@@ -97,7 +97,8 @@ def status():
             "online": last.get("network", {}).get("online"), "ai": ai,
             "audit": lines[-40:], "backups": session.backups(), "job": job,
             "report": (d / "report.html").exists(), "session": d.name,
-            "bitlocker": bitlocker_state(), "battery": battery(), "hud": hud(), "remote_ai": remote_ai()}
+            "bitlocker": bitlocker_state(), "battery": battery(), "hud": hud(), "remote_ai": remote_ai(),
+            "remote_test": remote_test()}
 
 
 def confirm_on_device(what):
@@ -124,6 +125,21 @@ def remote_ai():
         return {"on": False}
     return {"on": True, "port": st.get("port"), "path": st.get("path"), "fingerprint": st.get("fingerprint", "")[:23],
             "cloud": consent}
+
+
+def remote_test():
+    """Remote test session state for the phone card. The VNC password is never sent to the dashboard."""
+    try:
+        st = json.loads(subprocess.run(["/usr/local/sbin/sysmedic-remote-test", "status", "--json"],
+                                       capture_output=True, text=True, timeout=5,
+                                       env=dict(os.environ, SYSMEDIC_REMOTE="1")).stdout or "{}")
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        st = {}
+    if not st.get("on"):
+        return {"on": False}
+    return {"on": True, "port": st.get("port"), "path": st.get("path"), "fingerprint": st.get("fingerprint", "")[:23],
+            "vnc_on": bool(st.get("vnc_on")), "vnc_port": st.get("vnc_port", 5900),
+            "expires": st.get("expires"), "minutes_left": st.get("minutes_left"), "ips": st.get("ips", [])}
 
 
 def hud():
@@ -225,7 +241,7 @@ textarea{min-height:70px}button,.btn{display:inline-block;font:inherit;font-weig
 button.secondary{background:var(--line);color:var(--ink);box-shadow:none}.muted{color:var(--muted)}label{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
 details summary{cursor:pointer;color:var(--accent);font-size:13px;padding:6px 0}
 .aitabs{display:flex;gap:6px;margin-bottom:8px}.tab{background:var(--line);color:var(--ink);box-shadow:none;margin:0}.tab.on{background:linear-gradient(90deg,#22d3ee,#3a86ff);color:#041018}.tab:disabled{opacity:.4}
-#aiframe{width:100%;height:68vh;min-height:420px;border:1px solid var(--line);border-radius:10px;background:#070b14}
+#aiframe,#rtframe{width:100%;height:68vh;min-height:420px;border:1px solid var(--line);border-radius:10px;background:#070b14}
 a{color:var(--accent)}#toast{position:fixed;bottom:16px;left:16px;right:16px;text-align:center;background:var(--accent);color:#041018;font-weight:600;padding:10px;border-radius:10px;display:none}
 </style>
 <header><div class=brand>CRAICKEN.COM SYSMEDIC</div><h1 id=machine>…</h1><div class=sub id=sub>connecting…</div><div class=hud id=hud></div></header>
@@ -239,6 +255,9 @@ a{color:var(--accent)}#toast{position:fixed;bottom:16px;left:16px;right:16px;tex
  <div id=aiui style="display:none"><div class=aitabs><button id=ai_offline class=tab onclick="aiMode('offline')">Offline · Qwen</button><button id=ai_cloud class=tab onclick="aiMode('cloud')">Cloud · OpenCode</button></div>
  <iframe id=aiframe title="CraicKen.com SysMedic AI" allow="clipboard-read; clipboard-write"></iframe>
  <p class=muted style="font-size:12.5px;margin:8px 0 0">The same conversation as on the laptop. Anything that would change the machine waits for a key press <b>on the laptop's own keyboard</b>. Blank frame? <a id=ailink target=_blank>Open it once</a> and accept the certificate (fingerprint <span id=aifp class=mono></span>).</p></div></div>
+<div class=card id=rtcard><h2>Remote test session</h2><div id=rtbody class=muted></div>
+ <div id=rtui style="display:none"><iframe id=rtframe title="CraicKen.com SysMedic remote test" allow="clipboard-read; clipboard-write"></iframe>
+ <p class=muted style="font-size:12.5px;margin:8px 0 0">The engineer enables this at the laptop (menu E) and it expires by itself; it cannot be enabled, extended or stopped from here. Anything that changes the machine still waits for a key press <b>on the laptop's own keyboard</b>. Blank frame? <a id=rtlink target=_blank>Open it once</a> and accept the certificate (fingerprint <span id=rtfp class=mono></span>). Desktop control: <span id=rtvnc class=mono></span>; its password is printed on the laptop, never here.</p></div></div>
 <div class=card id=blcard style="display:none"><h2>BitLocker</h2><div id=blvols></div>
  <p class=muted style="font-size:13px;margin:8px 0">The recovery key is typed on a separate <b>encrypted</b> page (never on this one). Your browser will warn about its certificate: it's made for this visit only, so continue. Read-only; it closes by itself after unlocking, 5 wrong keys or 15 minutes.</p>
  <button id=blbtn onclick=blUnlock()>Unlock from this phone</button></div>
@@ -269,6 +288,12 @@ function aiShow(a){aiInfo=a;if(!a.on){$('aiui').style.display='none';aiCur=null;
 function aiUrl(m){const h=location.hostname;return 'https://'+h+':'+aiInfo.port+aiInfo.path+'?arg='+m}
 function aiMode(m){if(!aiInfo||!aiInfo.on||(m=='cloud'&&!aiInfo.cloud))return;aiCur=m;$('aiframe').src=aiUrl(m);$('ailink').href=aiUrl(m);
  for(const k of ['offline','cloud'])$('ai_'+k).classList.toggle('on',k==m)}
+function rtShow(r){if(!r||!r.on){$('rtui').style.display='none';$('rtframe').removeAttribute('src');
+ $('rtbody').textContent="Remote testing is off. The engineer turns it on at the laptop (menu E); it cannot be enabled, extended or stopped from here.";return}
+ $('rtbody').textContent='On until '+r.expires+' · about '+r.minutes_left+' min left · terminal port '+r.port;
+ $('rtui').style.display='block';$('rtfp').textContent=r.fingerprint||'';
+ $('rtvnc').textContent=r.vnc_on?('vnc://'+location.hostname+':'+r.vnc_port+' (user sysmedic; password shown on the laptop)'):'not running';
+ const u='https://'+location.hostname+':'+r.port+r.path;$('rtframe').src=u;$('rtlink').href=u}
 function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';setTimeout(()=>t.style.display='none',2500)}
 function size(n){return n>1e9?(n/1e9).toFixed(1)+' GB':n>1e6?(n/1e6).toFixed(1)+' MB':n>1e3?Math.round(n/1e3)+' KB':n+' B'}
 async function refresh(){
@@ -277,7 +302,7 @@ async function refresh(){
  const h=s.hud||{};$('hud').textContent=[h.cpu_c!==undefined?'CPU '+h.cpu_c+'°C':'',h.ram?'RAM '+h.ram:'',h.load?'load '+h.load:'',new Date().toTimeString().slice(0,5)].filter(Boolean).join('  ·  ');
  $('sub').textContent=[s.oses.join(', ')||'no OS found',s.ram_gb+' GB RAM',s.firmware+(s.secure_boot?' · Secure Boot':''),'AI: '+s.ai,'scan '+(s.scan_time||'').slice(11,16)].join(' · ');
  const c=s.findings.filter(f=>f.severity=='critical').length,w=s.findings.filter(f=>f.severity=='warning').length,u=Object.values(s.guard).filter(v=>v!='locked').length;
- aiShow(s.remote_ai||{on:false});
+ aiShow(s.remote_ai||{on:false});rtShow(s.remote_test||{on:false});
  $('nc').textContent=c;$('nw').textContent=w;$('nc').classList.toggle('n',c>0);$('nw').classList.toggle('n',w>0);$('nb').textContent=s.backups.length;$('ng').textContent=u;
  const F=$('findings');F.replaceChildren();for(const f of s.findings){const d=el('div','f '+f.severity,f.title);if(f.next_step&&f.severity!='ok')d.append(el('small','', '→ '+f.next_step));F.append(d)}
  const G=$('guard');G.replaceChildren();for(const [k,v] of Object.entries(s.guard))G.append(el('span','pill '+v,k.replace('/dev/','')+' '+v));

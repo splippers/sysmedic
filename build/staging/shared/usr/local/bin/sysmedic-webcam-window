@@ -1,0 +1,209 @@
+#!/usr/bin/env python3
+"""sysmedic-webcam-window — show the live webcam picture and all test output in a desktop window.
+
+This is the desktop front end for `sysmedic-media webcam --window`. It runs the same V4L2 test as
+the console command, but gives the camera picture and every result line to a GTK window on the
+primary desktop, so nobody has to look at a console or a hidden terminal during a webcam test.
+"""
+import io
+import os
+import re
+import sys
+import threading
+
+# Set the Wayland environment before importing GTK. These are the same values the desktop uses.
+RUNTIME = "/run/user/0"
+os.environ.setdefault("XDG_RUNTIME_DIR", RUNTIME)
+os.environ.setdefault("GDK_BACKEND", "wayland")
+os.environ.setdefault("LIBSEAT_BACKEND", "builtin")
+os.environ.setdefault("WLR_RENDERER_ALLOW_SOFTWARE", "1")
+_display = os.environ.get("WAYLAND_DISPLAY", "")
+if not _display or not os.path.exists(os.path.join(os.environ["XDG_RUNTIME_DIR"], _display)):
+    try:
+        socks = [n for n in os.listdir(os.environ["XDG_RUNTIME_DIR"]) if n.startswith("wayland-")]
+        if socks:
+            os.environ["WAYLAND_DISPLAY"] = max(socks, key=lambda n: os.stat(os.path.join(os.environ["XDG_RUNTIME_DIR"], n)).st_mtime)
+    except OSError:
+        pass
+
+HAVE_GUI = bool(os.environ.get("WAYLAND_DISPLAY"))
+if HAVE_GUI:
+    try:
+        import gi
+        gi.require_version("Gtk", "3.0")
+        gi.require_version("GdkPixbuf", "2.0")
+        from gi.repository import Gdk, GdkPixbuf, GLib, Gtk
+    except Exception:
+        HAVE_GUI = False
+
+sys.path.insert(0, "/usr/local/lib/sysmedic")
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib/sysmedic"))
+import media  # noqa: E402
+
+ANSI = re.compile(r"\x1b\[[0-9;]*m")
+CSS = b"""
+window { background: #070b14; color: #c5d1e6; }
+.brand { color: #22d3ee; font-size: 18px; font-weight: 700; letter-spacing: 1px; }
+.sub { color: #6b7a93; font-size: 12px; }
+.panel { background: #0d1524; border: 1px solid #1b2840; border-radius: 10px; padding: 12px; }
+.status { color: #22d3ee; font-size: 13px; }
+image { background: #040b14; }
+textview, textview text { background: #070b14; color: #c5d1e6; font-family: 'DejaVu Sans Mono', monospace; font-size: 12px; }
+button { background: #111c30; color: #f2f6ff; border-radius: 8px; padding: 8px 14px; }
+button:disabled { color: #6b7a93; }
+"""
+
+
+class GtkRenderer:
+    """media.py hands decoded PIL frames here; GTK is only touched on the main thread."""
+
+    def __init__(self, image, status):
+        self.image, self.status = image, status
+
+    def show(self, frame, label):
+        buf = io.BytesIO()
+        frame.convert("RGB").save(buf, format="PNG")
+        GLib.idle_add(self._show, buf.getvalue(), label)
+
+    def _show(self, data, label):
+        try:
+            loader = GdkPixbuf.PixbufLoader.new_with_type("png")
+            loader.write(data)
+            loader.close()
+            pix = loader.get_pixbuf()
+            w, h = pix.get_width(), pix.get_height()
+            scale = min(880 / w, 520 / h, 1.0)
+            if scale < 1:
+                pix = pix.scale_simple(max(1, int(w * scale)), max(1, int(h * scale)), GdkPixbuf.InterpType.BILINEAR)
+            self.image.set_from_pixbuf(pix)
+            self.status.set_text(label)
+        except Exception as e:  # noqa: BLE001 - a bad frame must not stop the test
+            self.status.set_text(f"Picture error: {e}")
+        return False
+
+    def clear(self):
+        GLib.idle_add(self.status.set_text, "Capture finished — read the output below, then Close.")
+        return False
+
+
+def main():
+    args = [a for a in sys.argv[1:] if a != "--window"]
+    ns = media.build_parser("webcam").parse_args(args)
+    if not HAVE_GUI:
+        # No desktop (console boot, SSH): keep the same test on the terminal. Launched from the
+        # desktop, stdout may be redirected to a log; that must not turn the window off.
+        print("No Wayland desktop found; running the webcam test on this console instead.", file=sys.stderr)
+        return media.cmd_webcam(ns)
+    stop = threading.Event()
+
+    win = Gtk.Window(title="CraicKen.com SysMedic — live webcam")
+    win.set_default_size(960, 720)
+    win.set_position(Gtk.WindowPosition.CENTER)
+    win.set_border_width(16)
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+
+    head = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+    brand = Gtk.Label(label="CRAICKEN.COM SYSMEDIC")
+    brand.set_xalign(0)
+    brand.get_style_context().add_class("brand")
+    sub = Gtk.Label(label="Live camera test · the picture and all output stay on this desktop")
+    sub.set_xalign(0)
+    sub.get_style_context().add_class("sub")
+    head.pack_start(brand, False, False, 0)
+    head.pack_start(sub, True, True, 0)
+
+    status = Gtk.Label(label="Starting the camera…")
+    status.set_xalign(0)
+    status.get_style_context().add_class("status")
+    image = Gtk.Image()
+    image.set_size_request(880, 520)
+    picture = Gtk.Frame()
+    picture.get_style_context().add_class("panel")
+    picture.add(image)
+
+    view = Gtk.TextView()
+    view.set_editable(False)
+    view.set_cursor_visible(False)
+    view.set_wrap_mode(Gtk.WrapMode.WORD_CHAR)
+    view.set_monospace(True)
+    buffer = view.get_buffer()
+    scroll = Gtk.ScrolledWindow()
+    scroll.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
+    scroll.set_min_content_height(150)
+    scroll.add(view)
+    logpanel = Gtk.Frame()
+    logpanel.get_style_context().add_class("panel")
+    logpanel.add(scroll)
+
+    buttons = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+    stop_btn = Gtk.Button(label="Stop capture")
+    close_btn = Gtk.Button(label="Close window")
+
+    def append(line):
+        text = ANSI.sub("", str(line))
+        buffer.insert(buffer.get_end_iter(), text + "\n")
+        view.scroll_to_iter(buffer.get_end_iter(), 0.0, False, 0.0, 1.0)
+        return False
+
+    def out(line):
+        print(line, flush=True)  # the test log in the dashboard gets the same text
+        GLib.idle_add(append, line)
+
+    def finished(rc):
+        stop.set()
+        stop_btn.set_sensitive(False)
+        status.set_text("Capture finished — read the output, then Close this window." if rc == 0
+                        else f"Capture ended (exit {rc}) — read the output, then Close this window.")
+        return False
+
+    def work():
+        try:
+            rc = media.cmd_webcam(ns, out=out, renderer=GtkRenderer(image, status), stop_check=stop.is_set)
+        except Exception as e:  # noqa: BLE001
+            out(f"webcam window failed: {e}")
+            rc = 1
+        GLib.idle_add(finished, rc)
+
+    def do_stop(_button=None):
+        stop.set()
+        stop_btn.set_sensitive(False)
+        status.set_text("Stopping after this frame…")
+
+    def do_close(_button=None):
+        stop.set()
+        Gtk.main_quit()
+
+    def on_key(_win, event):
+        if Gdk.keyval_name(event.keyval) in ("Escape", "q", "Q"):
+            do_stop()
+            return True
+        return False
+
+    stop_btn.connect("clicked", do_stop)
+    close_btn.connect("clicked", do_close)
+    win.connect("key-press-event", on_key)
+    win.connect("delete-event", lambda *_: (stop.set(), Gtk.main_quit(), False)[-1])
+
+    buttons.pack_end(close_btn, False, False, 0)
+    buttons.pack_end(stop_btn, False, False, 0)
+    box.pack_start(head, False, False, 0)
+    box.pack_start(status, False, False, 0)
+    box.pack_start(picture, True, True, 0)
+    box.pack_start(logpanel, False, True, 0)
+    box.pack_start(buttons, False, False, 0)
+    win.add(box)
+
+    css = Gtk.CssProvider()
+    css.load_from_data(CSS)
+    screen = Gdk.Screen.get_default()
+    if screen is not None:
+        Gtk.StyleContext.add_provider_for_screen(screen, css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+
+    win.show_all()
+    threading.Thread(target=work, daemon=True).start()
+    Gtk.main()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

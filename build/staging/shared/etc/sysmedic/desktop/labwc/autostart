@@ -1,12 +1,10 @@
-# SysMedic desktop: background, panel, then the vault-unlock greeter.
+# SysMedic desktop: background, panel, then the full-screen Rescue Menu.
+# The vault greeter and QR stay separate windows, opened from the menu/panel;
+# the menu itself is the primary window users land on.
 swaybg -m fill -i /usr/share/plymouth/themes/sysmedic/boot-1366x768.png >/dev/null 2>&1 || swaybg -c '#070b14' >/dev/null 2>&1 &
 waybar -c /etc/sysmedic/desktop/waybar/config.jsonc -s /etc/sysmedic/desktop/waybar/style.css >/dev/null 2>&1 &
 sleep 0.3
-if python3 -c "import gi; gi.require_version('Gtk','3.0'); from gi.repository import Gtk" >/dev/null 2>&1; then
-  /usr/local/bin/sysmedic-greeter >/tmp/sysmedic-greeter.out 2>&1 &
-else
-  foot --title 'SysMedic vault unlock' -e /bin/bash -lc '/usr/local/sbin/mount-persist || true; /usr/local/sbin/sysmedic-vault unlock --boot || true; echo; echo "Press Enter to close."; read -r' >/tmp/sysmedic-greeter.out 2>&1 &
-fi
+/usr/local/bin/sysmedic-menu-desktop >/tmp/sysmedic-menu.log 2>&1 &
 
 # Remote diagnosis QR window.
 /bin/sh -lc 'sleep 4; /usr/local/bin/sysmedic-qr >/tmp/sysmedic-qr.log 2>&1 &' &

@@ -1,0 +1,16 @@
+#!/bin/sh
+# sysmedic-menu-desktop — the Rescue Menu as the primary, full-screen desktop window.
+# The panel, keyboard shortcut and desktop startup all use this one launcher.
+set -eu
+
+MENU=/opt/sysmedic/rescue-menu.sh
+[ -x "$MENU" ] || { echo "Rescue menu not found: $MENU" >&2; exit 1; }
+
+# Outside a Wayland session (for example, launched from a console), run the
+# menu where it was asked for instead of failing to open a terminal.
+if [ -z "${WAYLAND_DISPLAY:-}" ] || ! command -v foot >/dev/null 2>&1; then
+    exec "$MENU" "$@"
+fi
+
+exec foot --fullscreen --app-id=sysmedic-menu \
+    --title='CraicKen.com SysMedic Rescue Menu' "$MENU" "$@"
