@@ -106,7 +106,8 @@ def main():
         cmd += ['-machine','q35,smm=on','-global','driver=cfi.pflash01,property=secure,value=on',
                 '-drive',f'if=pflash,format=raw,readonly=on,file={code}',
                 '-drive',f'if=pflash,format=raw,file={vars_copy}']
-    cmd += ['-device','qemu-xhci','-drive',f'if=none,id=usb,format=raw,file={image},snapshot=on',
+    cmd += ['-device','virtio-gpu-pci',          # provide /dev/dri so the SysMedic GUI desktop starts in QEMU
+            '-device','qemu-xhci','-drive',f'if=none,id=usb,format=raw,file={image},snapshot=on',
             '-device','usb-storage,drive=usb,bootindex=0',
             '-netdev','user,id=net0','-device','e1000,netdev=net0',
             '-monitor',f'unix:{sock},server,nowait','-serial',f'file:{serial}']
