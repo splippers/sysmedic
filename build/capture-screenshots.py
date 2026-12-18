@@ -116,24 +116,26 @@ def main():
     n=[0]
     def cap(name): capture(sock,out,name,n)
     def wait(s): time.sleep(s)
+    def wait_text(text, timeout=180):
+        end = time.time() + timeout
+        while time.time() < end:
+            try:
+                if text.lower() in Path(serial).read_text(errors='replace').lower(): return True
+            except Exception: pass
+            time.sleep(1)
+        return False
     try:
         wait(8);  cap('boot-grub')
         wait(15); cap('boot-loading')
         wait(20); cap('startup')
-        wait(args.boot_wait); cap('desktop-or-console')
-
-        # GUI desktop features (sway keybinds)
-        sendkey(sock,'meta_l-r'); wait(args.step_wait); cap('remote-qr-window')
-        sendkey(sock,'meta_l-ret'); wait(args.step_wait); cap('terminal')
-        sendkey(sock,'meta_l-c'); wait(args.step_wait + 2); cap('control-centre')
-        sendkey(sock,'meta_l-m'); wait(args.step_wait); cap('rescue-menu')
-        # close/focus back
-        sendkey(sock,'alt-f4'); wait(2)
-        cap('desktop-overview')
-
-        # Console view
-        sendkey(sock,'ctrl-alt-f2'); wait(3); cap('console-tty2')
-        sendkey(sock,'ctrl-alt-f1'); wait(3); cap('console-tty1')
+        # Wait for the actual desktop message, not a fixed delay. Sway runs on a VT: wall time includes boot + rain.
+        if wait_text('Starting the desktop', args.boot_wait):
+            wait(args.step_wait); cap('desktop-or-console')
+        else:
+            cap('startup-timeout')
+        # Console while the desktop runs: alt+f2 (our tty2), GUI returns via alt+f1
+        sendkey(sock,'alt-f2'); wait(3); cap('console-tty2')
+        sendkey(sock,'alt-f1'); wait(3); cap('desktop-return')
 
         print(f'screenshots in {out}')
         print(f'serial log: {serial}')
