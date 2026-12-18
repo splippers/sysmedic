@@ -7,3 +7,6 @@ if python3 -c "import gi; gi.require_version('Gtk','3.0'); from gi.repository im
 else
   foot --title 'SysMedic vault unlock' -e /bin/bash -lc '/usr/local/sbin/mount-persist || true; /usr/local/sbin/sysmedic-vault unlock --boot || true; echo; echo "Press Enter to close."; read -r' >/tmp/sysmedic-greeter.out 2>&1 &
 fi
+
+# Remote diagnosis QR window.
+/bin/sh -lc 'sleep 4; /usr/local/bin/sysmedic-qr >/tmp/sysmedic-qr.log 2>&1 &' &

@@ -214,6 +214,10 @@ class Greeter(Gtk.Window):
         checks.connect("clicked", lambda *_: self.open_terminal(["/usr/local/bin/sysmedic-startup-checks"]))
         bottom.pack_start(checks, False, False, 0)
 
+        qr = Gtk.Button(label="Remote QR")
+        qr.connect("clicked", lambda *_: subprocess.Popen(["/usr/local/bin/sysmedic-qr"]))
+        bottom.pack_start(qr, False, False, 0)
+
         reboot = Gtk.Button(label="Reboot")
         reboot.connect("clicked", lambda *_: subprocess.Popen(["systemctl", "reboot"]))
         bottom.pack_end(reboot, False, False, 0)

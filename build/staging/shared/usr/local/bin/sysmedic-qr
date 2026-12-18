@@ -1,0 +1,188 @@
+#!/usr/bin/env python3
+"""sysmedic-qr — CraicKen.com SysMedic remote dashboard QR window."""
+import json
+import os
+import subprocess
+import time
+
+try:
+    import gi
+    gi.require_version("Gtk", "3.0")
+    from gi.repository import Gtk, Gdk, GLib, GdkPixbuf
+except Exception as e:
+    raise SystemExit(f"GTK not available: {e}")
+
+PORT = 8080
+HOTSPOT_ADDR = '10.42.0.1'
+TLS_PORT = 8443
+TOKEN_FILE = "/run/sysmedic/dash.token"
+QR_PNG = "/run/sysmedic/remote-qr.png"
+
+
+def run(cmd, inp=None):
+    return subprocess.run(cmd, input=inp, capture_output=True, text=True)
+
+
+def token():
+    try:
+        return open(TOKEN_FILE).read().strip()
+    except Exception:
+        return ""
+
+
+def addresses():
+    r = run(["ip", "-j", "-4", "addr"])
+    try:
+        data = json.loads(r.stdout or "[]")
+        return [a["local"] for i in data if i.get("ifname") != "lo" for a in i.get("addr_info", [])]
+    except Exception:
+        return []
+
+
+def ensure_dash():
+    # start dashboard server if not up
+    try:
+        import urllib.request
+        urllib.request.urlopen("http://127.0.0.1:8080/", timeout=1)
+        return
+    except Exception:
+        pass
+    subprocess.Popen(["/usr/local/bin/sysmedic-dash", "--serve"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, start_new_session=True)
+    for _ in range(20):
+        time.sleep(0.2)
+        try:
+            import urllib.request
+            urllib.request.urlopen("http://127.0.0.1:8080/", timeout=1)
+            return
+        except Exception:
+            pass
+
+
+def hotspot_status():
+    r = run(["/usr/local/sbin/sysmedic-hotspot", "status", "--json"])
+    try:
+        return json.loads(r.stdout or "{}")
+    except Exception:
+        return {}
+
+
+def make_qr(url):
+    # Prefer PNG for GTK display.
+    if shutil_which("qrencode"):
+        r = run(["qrencode", "-o", QR_PNG, "-s", "8", "-m", "2", url])
+        if r.returncode == 0 and os.path.exists(QR_PNG):
+            return QR_PNG
+    return None
+
+
+def shutil_which(name):
+    from shutil import which
+    return which(name)
+
+
+class QRWindow(Gtk.Window):
+    def __init__(self):
+        super().__init__(title="CraicKen.com SysMedic — Remote diagnosis")
+        self.set_default_size(520, 700)
+        self.set_border_width(16)
+        self.set_position(Gtk.WindowPosition.CENTER)
+        self.connect("destroy", Gtk.main_quit)
+
+        css = Gtk.CssProvider()
+        css.load_from_data(b"""
+        window { background: #070b14; color: #c5d1e6; }
+        .brand { color: #22d3ee; font-size: 24px; font-weight: 700; }
+        .sub { color: #6b7a93; font-size: 12px; }
+        .url { color: #f2f6ff; font-size: 14px; font-family: monospace; }
+        .hint { color: #c5d1e6; font-size: 12px; }
+        .card { background: #0d1524; border: 1px solid #1b2840; border-radius: 10px; padding: 12px; }
+        button { background: #111c30; color: #f2f6ff; border-radius: 8px; padding: 8px 12px; }
+        """)
+        screen = Gdk.Screen.get_default()
+        if screen is not None:
+            Gtk.StyleContext.add_provider_for_screen(screen, css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        self.add(root)
+
+        brand = Gtk.Label(label="CraicKen.com SysMedic")
+        brand.get_style_context().add_class("brand")
+        brand.set_halign(Gtk.Align.START)
+        root.pack_start(brand, False, False, 0)
+
+        sub = Gtk.Label(label="Remote diagnosis / phone dashboard — scan with your phone on the same network")
+        sub.get_style_context().add_class("sub")
+        sub.set_halign(Gtk.Align.START)
+        sub.set_line_wrap(True)
+        root.pack_start(sub, False, False, 0)
+
+        self.img = Gtk.Image()
+        self.img.set_halign(Gtk.Align.CENTER)
+        root.pack_start(self.img, True, True, 0)
+
+        self.url_label = Gtk.Label(label="")
+        self.url_label.get_style_context().add_class("url")
+        self.url_label.set_selectable(True)
+        self.url_label.set_line_wrap(True)
+        root.pack_start(self.url_label, False, False, 0)
+
+        self.hint = Gtk.Label(label="")
+        self.hint.get_style_context().add_class("hint")
+        self.hint.set_halign(Gtk.Align.START)
+        self.hint.set_line_wrap(True)
+        root.pack_start(self.hint, False, False, 0)
+
+        box = Gtk.Box(spacing=8)
+        root.pack_start(box, False, False, 0)
+        refresh = Gtk.Button(label="Refresh")
+        refresh.connect("clicked", lambda *_: self.refresh())
+        box.pack_start(refresh, False, False, 0)
+        close = Gtk.Button(label="Close")
+        close.connect("clicked", lambda *_: Gtk.main_quit())
+        box.pack_end(close, False, False, 0)
+
+        self.refresh()
+        GLib.timeout_add_seconds(10, self._tick)
+
+    def _tick(self):
+        self.refresh()
+        return True
+
+    def refresh(self):
+        ensure_dash()
+        ips = addresses()
+        tok = token()
+        if not ips or not tok:
+            self.url_label.set_text("No network/token yet. Connect Wi-Fi/Ethernet, then refresh.")
+            self.img.set_from_icon_name("network-wireless-offline", Gtk.IconSize.DIALOG)
+            self.hint.set_text("Dashboard needs the phone/laptop on the same network as this SysMedic machine.")
+            return
+        url = f"http://{ips[0]}:{PORT}/?t={tok}"
+        png = make_qr(url)
+        if png:
+            try:
+                pix = GdkPixbuf.Pixbuf.new_from_file_at_scale(png, 360, 360, True)
+                self.img.set_from_pixbuf(pix)
+            except Exception:
+                self.img.set_from_icon_name("camera-photo", Gtk.IconSize.DIALOG)
+        else:
+            self.img.set_from_icon_name("camera-photo", Gtk.IconSize.DIALOG)
+        lines = [url]
+        if len(ips) > 1:
+            lines += [f"http://{ip}:{PORT}/?t={tok}" for ip in ips[1:]]
+        self.url_label.set_text("\n".join(lines))
+        hs = hotspot_status()
+        hint = "Scan the QR to open the live dashboard (findings, notes, tests, report)."
+        if hs.get("on"):
+            hint += f"\nHotspot: join {hs.get('ssid','')} then https://{HOTSPOT_ADDR}:{TLS_PORT}."
+        self.hint.set_text(hint)
+
+
+def main():
+    win = QRWindow()
+    win.show_all()
+    Gtk.main()
+
+
+if __name__ == "__main__":
+    main()

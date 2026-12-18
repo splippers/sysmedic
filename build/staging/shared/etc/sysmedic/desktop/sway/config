@@ -27,6 +27,7 @@ client.unfocused #1b2840 #0d1524 #c5d1e6 #1b2840 #1b2840
 # Key bindings
 bindsym $mod+Return exec $term
 bindsym $mod+c exec sysmedic-control-centre
+bindsym $mod+r exec /usr/local/bin/sysmedic-qr
 bindsym $mod+a exec foot --title 'SysMedic AI assistant' sysmedic-ai-launch
 bindsym $mod+e exec foot --title 'Files' -e /bin/bash -lc 'ls -la /; exec bash'
 bindsym $mod+m exec foot --title 'SysMedic rescue menu' -e /opt/sysmedic/rescue-menu.sh
@@ -51,3 +52,6 @@ floating_modifier $mod normal
 # Startup: terminal + vault unlock greeter (pretty window).
 exec foot --title "CraicKen.com SysMedic" -e /bin/bash -lc 'echo; echo "  CraicKen.com SysMedic desktop"; echo "  Keys: Super+Return terminal  Super+M rescue menu  Super+C control centre  Super+Shift+Q exit desktop"; echo "  Run: /usr/local/bin/sysmedic-greeter   (vault unlock/status window)"; echo "       /usr/local/bin/sysmedic-startup-checks   (connect + scan)"; echo; exec bash'
 exec /bin/sh -lc 'sleep 1; /usr/local/sbin/mount-persist >/dev/null 2>&1 || true; if python3 -c "import gi; gi.require_version(\"Gtk\",\"3.0\"); from gi.repository import Gtk" >/dev/null 2>&1; then exec /usr/local/bin/sysmedic-greeter >/tmp/sysmedic-greeter.out 2>&1; else exec foot --title "SysMedic vault unlock" -e /bin/bash -lc "/usr/local/sbin/sysmedic-vault unlock --boot || true; echo; echo Press Enter to close.; read -r"; fi'
+
+# Remote diagnosis QR window (separate window, refreshes when network is ready).
+exec /bin/sh -lc 'sleep 4; /usr/local/bin/sysmedic-qr >/tmp/sysmedic-qr.log 2>&1 &'
