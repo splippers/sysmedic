@@ -57,6 +57,15 @@ def sendkey(sock, keys, delay=0.4):
     for k in keys.split():
         monitor(sock, f"sendkey {k}"); time.sleep(delay)
 
+def capture(sock, out: Path, name: str, n=[0]):
+    n[0]+=1
+    png = out / f"{n[0]:02d}-{name}.png"
+    if screendump(sock, png):
+        print(f"captured {png}", flush=True)
+    else:
+        print(f"missed {png}", flush=True)
+    return png
+
 def type_text(sock, text, delay=0.05):
     # minimal typing via sendkey for simple chars/spaces; use for short commands only
     mapping = {' ': 'spc', '-': 'minus', '.': 'dot', '/': 'slash', ':': 'shift-semicolon', '\n': 'ret'}
