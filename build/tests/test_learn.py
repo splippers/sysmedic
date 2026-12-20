@@ -102,7 +102,8 @@ class Runner(unittest.TestCase):
 
         def until(marker):                         # keys only go in once the screen they answer has been drawn
             nonlocal buf
-            while marker.encode() not in buf:
+            start = len(buf)                       # only a fresh draw counts: "Step 1 of" appears twice
+            while marker.encode() not in buf[start:]:
                 if not select.select([m], [], [], 30)[0]:
                     self.fail(f"never saw {marker!r}")
                 buf += os.read(m, 65536)
