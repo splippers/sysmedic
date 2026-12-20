@@ -1,0 +1,6 @@
+# The build machine committed for a long time as sysmedic@splitters.tech.
+# That domain was a typo and never existed; the real contact address is
+# sysmedic@craicken.com. Map the old identity onto the correct one so
+# git log --use-mailmap, shortlog and blame show the right address.
+# History is deliberately not rewritten.
+SysMedic <sysmedic@craicken.com> SysMedic <sysmedic@splitters.tech>
