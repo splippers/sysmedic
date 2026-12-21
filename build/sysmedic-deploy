@@ -62,7 +62,7 @@ install_tree() {
     local root=$1 ed=$2 before after v splash_before splash_after
     v=$(version)
     before=$(sudo sh -c "cat $root/etc/initramfs-tools/hooks/* $root/etc/initramfs-tools/conf.d/* 2>/dev/null; true" | md5sum)
-    splash_before=$(sudo sh -c "find $root/usr/share/plymouth/themes/sysmedic -type f -print0 2>/dev/null | sort -z | xargs -0 sha256sum 2>/dev/null; cat $root/etc/plymouth/plymouthd.conf 2>/dev/null" | sha256sum)
+    splash_before=$(sudo sh -c "find $root/usr/share/plymouth/themes/sysmedic -type f -print0 2>/dev/null | sort -z | xargs -0 sha256sum 2>/dev/null; cat $root/etc/plymouth/plymouthd.conf 2>/dev/null; true" | sha256sum)
     local kbd_before; kbd_before=$(sudo cat "$root/etc/default/keyboard" 2>/dev/null | md5sum)
     # Leftovers from older builds that break things (staging/obsolete.txt)
     grep -vE '^\s*(#|$)' "$ST/obsolete.txt" 2>/dev/null | while read -r f; do
@@ -170,7 +170,7 @@ PY
     git -C "$repo" diff --quiet HEAD 2>/dev/null || [ -n "${SYSMEDIC_COMMIT:-}" ] || cm="$cm+uncommitted"
     printf '{"version": "%s", "commit": "%s", "commit_time": %s}\n' "$v" "$cm" "$ct" | sudo tee "$root/etc/sysmedic/build.json" >/dev/null
     after=$(sudo sh -c "cat $root/etc/initramfs-tools/hooks/* $root/etc/initramfs-tools/conf.d/* 2>/dev/null; true" | md5sum)
-    splash_after=$(sudo sh -c "find $root/usr/share/plymouth/themes/sysmedic -type f -print0 2>/dev/null | sort -z | xargs -0 sha256sum 2>/dev/null; cat $root/etc/plymouth/plymouthd.conf 2>/dev/null" | sha256sum)
+    splash_after=$(sudo sh -c "find $root/usr/share/plymouth/themes/sysmedic -type f -print0 2>/dev/null | sort -z | xargs -0 sha256sum 2>/dev/null; cat $root/etc/plymouth/plymouthd.conf 2>/dev/null; true" | sha256sum)
     HOOKS_CHANGED=0; [ "$before" = "$after" ] || HOOKS_CHANGED=1
     PLYMOUTH_CHANGED=0; [ "$splash_before" = "$splash_after" ] || PLYMOUTH_CHANGED=1
     DEPLOYED_VERSION=$v
