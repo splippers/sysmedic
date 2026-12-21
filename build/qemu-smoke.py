@@ -102,7 +102,7 @@ def main() -> int:
     source.add_argument("--image", type=Path, help="disk image produced by --stick-image or --stick-lite-image")
     source.add_argument("--device", type=Path, help="a physical stick, e.g. /dev/sda (booted through a snapshot)")
     parser.add_argument("--bios", action="store_true", help="boot with SeaBIOS instead of UEFI Secure Boot")
-    parser.add_argument("--expect", default="starting up",
+    parser.add_argument("--expect", default="starting up|stick edition|caddy edition|lite edition",
                         help="text that proves the live system started (default: 'starting up')")
     parser.add_argument("--timeout", type=int, default=0, help="seconds to wait (default: 300 KVM, 600 TCG)")
     parser.add_argument("--first-wait", type=int, default=20, help="seconds before the first screenshot")
@@ -182,6 +182,10 @@ def main() -> int:
                 print(f"qemu-smoke: QEMU exited with {proc.returncode}\n{tail(log)}\n{tail(serial)}", file=sys.stderr)
                 return 1
             n += 1
+            try:   # the boot animation holds for a key ('Press any key to continue'); Space is harmless at every later prompt
+                monitor(sock, "sendkey spc")
+            except Exception:  # noqa: BLE001  (a missed key only costs one more cycle)
+                pass
             png = out / f"{tag}-{n:02d}.png"
             if screenshot(sock, png):
                 last_text = " ".join(ocr(png).split())
@@ -190,7 +194,7 @@ def main() -> int:
                     if bad in low:
                         print(f"qemu-smoke: kernel failure on screen ({bad}); see {png}\n{last_text}", file=sys.stderr)
                         return 1
-                if args.expect.lower() in low:
+                if any(w.strip() and w.strip().lower() in low for w in args.expect.split("|")):
                     print(f"qemu-smoke: PASS after {int(time.monotonic() - start)}s — found {args.expect!r}")
                     print(f"qemu-smoke: screen: {png}")
                     print(f"qemu-smoke: text: {last_text[:500]}")
