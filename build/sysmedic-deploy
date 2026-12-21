@@ -562,12 +562,15 @@ deploy_stick() {
     tarball=$KIT/stick-sessions-backup/stick-persist-$(date +%Y%m%d-%H%M%S).tar
     if [ -n "$persist" ]; then
         mnt -o ro "$persist" "$WORK/persist"
-        sudo tar -C "$WORK/persist" -cpf "$tarball" $(cd "$WORK/persist" && sudo ls -d vault.luks sessions logs backups private transcripts claude-review 2>/dev/null) 2>/dev/null || true
+        had_vault=0; [ -e "$WORK/persist/vault.luks" ] && had_vault=1
+        sudo tar -C "$WORK/persist" -cpf "$tarball" $(cd "$WORK/persist" && sudo ls -d sessions logs backups private transcripts claude-review 2>/dev/null) 2>/dev/null || true
         sudo umount "$WORK/persist"; MOUNTS=("${MOUNTS[@]/$WORK\/persist}")
         sudo chmod 600 "$tarball"
         n=$(sudo tar -tf "$tarball" | grep -c '^sessions/[^/]*/$' || true)
-        if sudo tar -tf "$tarball" | grep -qx vault.luks; then
-            say "Backed up the stick's encrypted vault$( [ "$n" -gt 0 ] && echo " and $n unencrypted older session(s)") → $tarball"
+        # The encrypted vault (vault.luks) is deliberately NOT backed up or restored (Jon, 2026-12-21): it is
+        # recreated empty, and small, by the next unlock.
+        if [ "$had_vault" = 1 ]; then
+            say "Backed up the stick's data ($n session(s)); its encrypted vault is NOT kept: it starts again empty → $tarball"
         else
             say "Backed up the stick's data ($n session(s), not encrypted yet) → $tarball"
         fi
