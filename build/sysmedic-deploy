@@ -350,6 +350,13 @@ deploy_caddy() {
     esp=$(lsblk -lpno NAME,FSTYPE "$dev" | awk '$2=="vfat"{print $1; exit}')
     mnt "$rootp" "$root"
     [ -n "$esp" ] && mnt "$esp" "$root/boot/efi"
+    # Whiteouts (0:0 character devices) left from unpacking Ubuntu's layered image stop dpkg and python's byte-compiler
+    # ("No such device or address" / "Not a directory"). The stick build applies them; an older caddy still has a few.
+    local wo; wo=$(sudo find "$root" -xdev -type c -perm 000 2>/dev/null | wc -l)
+    if [ "$wo" -gt 0 ]; then
+        say "Removing $wo leftover overlay whiteout node(s) from the caddy"
+        sudo find "$root" -xdev -type c -perm 000 -delete
+    fi
     local grub_before; grub_before=$(sudo sh -c "cat $root/etc/default/grub $root/etc/default/grub.d/* 2>/dev/null; true" | md5sum)
     install_tree "$root" caddy
     install_caddy_extras "$root"
